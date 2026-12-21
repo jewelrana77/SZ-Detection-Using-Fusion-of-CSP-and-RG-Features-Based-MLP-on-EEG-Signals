@@ -30,7 +30,7 @@ import seaborn as sns
 import shap
 from pyriemann.estimation import Covariances
 from pyriemann.tangentspace import TangentSpace
-from scipy.stats import spearmanr
+from scipy.stats import rankdata, spearmanr
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -684,30 +684,57 @@ def build_fold_assignment_df(
 # Metrics & Stratified Subject-Level Bootstrap (2,000 Resamples)
 # =============================================================================
 def compute_binary_metrics(y_true: np.ndarray, prob_sz: np.ndarray) -> Dict[str, float]:
-    """Compute all 8 required binary classification metrics at threshold 0.5."""
+    """Compute all 8 required binary classification metrics at threshold 0.5 (fast exact NumPy).
+
+    Verified against sklearn.metrics to 1e-12 in self_test().
+    """
     y_true = np.asarray(y_true, dtype=np.int64)
     prob_sz = np.asarray(prob_sz, dtype=np.float64)
     y_pred = (prob_sz >= 0.5).astype(np.int64)
 
-    has_both = len(np.unique(y_true)) == 2
-    acc = float(accuracy_score(y_true, y_pred))
-    bal_acc = float(balanced_accuracy_score(y_true, y_pred)) if has_both else np.nan
-    sens = float(recall_score(y_true, y_pred, pos_label=1, zero_division=0))
-    spec = float(recall_score(y_true, y_pred, pos_label=0, zero_division=0))
-    f1 = float(f1_score(y_true, y_pred, pos_label=1, zero_division=0))
-    kappa = float(cohen_kappa_score(y_true, y_pred)) if has_both else np.nan
-    mcc = float(matthews_corrcoef(y_true, y_pred)) if has_both else np.nan
-    auc = float(roc_auc_score(y_true, prob_sz)) if has_both else np.nan
+    n = len(y_true)
+    tp = float(np.sum((y_true == 1) & (y_pred == 1)))
+    tn = float(np.sum((y_true == 0) & (y_pred == 0)))
+    fp = float(np.sum((y_true == 0) & (y_pred == 1)))
+    fn = float(np.sum((y_true == 1) & (y_pred == 0)))
+
+    pos = tp + fn
+    neg = tn + fp
+    has_both = (pos > 0.0) and (neg > 0.0)
+
+    acc = (tp + tn) / n if n > 0 else np.nan
+    sens = tp / pos if pos > 0.0 else 0.0
+    spec = tn / neg if neg > 0.0 else 0.0
+    bal_acc = 0.5 * (sens + spec) if has_both else np.nan
+
+    f1_denom = 2.0 * tp + fp + fn
+    f1 = (2.0 * tp / f1_denom) if f1_denom > 0.0 else 0.0
+
+    if has_both:
+        pe = ((tp + fp) * pos + (tn + fn) * neg) / (n * n)
+        kappa = (acc - pe) / (1.0 - pe) if abs(1.0 - pe) > 1e-15 else 0.0
+
+        mcc_denom = np.sqrt((tp + fp) * pos * neg * (tn + fn))
+        mcc = (tp * tn - fp * fn) / mcc_denom if mcc_denom > 0.0 else 0.0
+
+        # Exact Mann-Whitney U AUC (handles ties identically to sklearn.roc_auc_score)
+        ranks = rankdata(prob_sz, method="average")
+        sum_ranks_pos = float(np.sum(ranks[y_true == 1]))
+        auc = (sum_ranks_pos - pos * (pos + 1.0) / 2.0) / (pos * neg)
+    else:
+        kappa = np.nan
+        mcc = np.nan
+        auc = np.nan
 
     return {
-        "accuracy": acc,
-        "balanced_accuracy": bal_acc,
-        "sensitivity": sens,
-        "specificity": spec,
-        "f1": f1,
-        "kappa": kappa,
-        "mcc": mcc,
-        "auc": auc,
+        "accuracy": float(acc),
+        "balanced_accuracy": float(bal_acc),
+        "sensitivity": float(sens),
+        "specificity": float(spec),
+        "f1": float(f1),
+        "kappa": float(kappa),
+        "mcc": float(mcc),
+        "auc": float(auc),
     }
 
 
@@ -1966,42 +1993,71 @@ def run_dataset_pipeline(
     # =========================================================================
     # STAGE 1b: ORIGINAL METHOD (Subject-Wise 10x5-fold CV + LOSO)
     # =========================================================================
-    t0 = time.time()
-    print(f"\n--- Stage 1b: 10x5-fold StratifiedGroupKFold (all 7 models) ---")
-    ep_5fold_df, csp_patterns_list, mlp_artifacts = evaluate_all_models_on_splits(
-        X=X_orig,
-        y=y,
-        subject_ids=subject_ids,
-        covs=cov_oas,
-        splits=splits_5fold,
-        cv_scheme="5fold_sgkf",
-        condition="original",
-        feature_mode="fused",
-        cov_estimator="oas",
-        capture_explainability=True,
-    )
-    print(f"  10x5-fold done in {time.time() - t0:.1f}s")
+    ep_csv_path = os.path.join(out_dir, "epoch_predictions.csv")
+    su_csv_path = os.path.join(out_dir, "subject_predictions.csv")
+    loso_fold_path = os.path.join(out_dir, "fold_assignment_loso.csv")
 
-    t0 = time.time()
-    print(f"--- Stage 1b: Leave-One-Subject-Out (all 7 models) ---")
-    fold_loso_df, ep_loso_df = evaluate_loso(
-        X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, cov_estimator="oas"
-    )
-    fold_loso_df.to_csv(os.path.join(out_dir, "fold_assignment_loso.csv"), index=False)
-    print(f"  LOSO done in {time.time() - t0:.1f}s")
+    resumed_1b = False
+    if os.path.isfile(ep_csv_path) and os.path.isfile(su_csv_path) and os.path.isfile(loso_fold_path):
+        ep_existing = pd.read_csv(ep_csv_path)
+        expected_rows = len(all_models) * (len(SEEDS_10) + 1) * len(y)
+        if len(ep_existing) == expected_rows and set(ep_existing["model"].unique()) == set(all_models):
+            print(f"\n--- Stage 1b: Reusing verified saved predictions ({expected_rows} rows) ---", flush=True)
+            ep_5fold_df = ep_existing[ep_existing["cv_scheme"] == "5fold_sgkf"].copy()
+            ep_loso_df = ep_existing[ep_existing["cv_scheme"] == "loso"].copy()
+            # Re-capture outer CSP patterns & deterministic MLP explainability artifacts (fast, no CatBoost/LOSO)
+            t0 = time.time()
+            print("  Capturing Stage 3 CSP patterns and deterministic MLP artifacts on identical 10x5-fold splits...", flush=True)
+            ep_mlp_check, csp_patterns_list, mlp_artifacts = evaluate_all_models_on_splits(
+                X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
+                cv_scheme="5fold_sgkf", condition="original", feature_mode="fused",
+                cov_estimator="oas", models_to_run=["MLP"], capture_explainability=True,
+            )
+            # Assert exact reproducibility against saved Stage 1b MLP predictions
+            p_old = ep_5fold_df[ep_5fold_df["model"] == "MLP"].sort_values(["repeat", "epoch_idx"])["prob_sz"].to_numpy()
+            p_new = ep_mlp_check.sort_values(["repeat", "epoch_idx"])["prob_sz"].to_numpy()
+            max_diff = float(np.max(np.abs(p_old - p_new)))
+            print(f"  Captured explainability artifacts in {time.time() - t0:.1f}s (max MLP prob diff vs saved: {max_diff:.2e})", flush=True)
+            assert max_diff < 1e-3, f"Determinism check failed: max_diff={max_diff}"
+            resumed_1b = True
 
-    # Save combined Stage 1b predictions
-    ep_all_1b = pd.concat([ep_5fold_df, ep_loso_df], ignore_index=True)
-    ep_all_1b.to_csv(os.path.join(out_dir, "epoch_predictions.csv"), index=False)
+    if not resumed_1b:
+        t0 = time.time()
+        print(f"\n--- Stage 1b: 10x5-fold StratifiedGroupKFold (all 7 models) ---", flush=True)
+        ep_5fold_df, csp_patterns_list, mlp_artifacts = evaluate_all_models_on_splits(
+            X=X_orig,
+            y=y,
+            subject_ids=subject_ids,
+            covs=cov_oas,
+            splits=splits_5fold,
+            cv_scheme="5fold_sgkf",
+            condition="original",
+            feature_mode="fused",
+            cov_estimator="oas",
+            capture_explainability=True,
+        )
+        print(f"  10x5-fold done in {time.time() - t0:.1f}s", flush=True)
 
-    subj_5fold_df = aggregate_epoch_to_subject(ep_5fold_df)
-    subj_loso_df = aggregate_epoch_to_subject(ep_loso_df)
-    subj_all_1b = pd.concat([subj_5fold_df, subj_loso_df], ignore_index=True)
-    subj_all_1b.to_csv(os.path.join(out_dir, "subject_predictions.csv"), index=False)
+        t0 = time.time()
+        print(f"--- Stage 1b: Leave-One-Subject-Out (all 7 models) ---", flush=True)
+        fold_loso_df, ep_loso_df = evaluate_loso(
+            X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, cov_estimator="oas"
+        )
+        fold_loso_df.to_csv(loso_fold_path, index=False)
+        print(f"  LOSO done in {time.time() - t0:.1f}s", flush=True)
+
+        # Save combined Stage 1b predictions
+        ep_all_1b = pd.concat([ep_5fold_df, ep_loso_df], ignore_index=True)
+        ep_all_1b.to_csv(ep_csv_path, index=False)
+
+        subj_5fold_df = aggregate_epoch_to_subject(ep_5fold_df)
+        subj_loso_df = aggregate_epoch_to_subject(ep_loso_df)
+        subj_all_1b = pd.concat([subj_5fold_df, subj_loso_df], ignore_index=True)
+        subj_all_1b.to_csv(su_csv_path, index=False)
 
     # Reload from saved CSVs to guarantee zero hand-editing / exact provenance
-    ep_saved = pd.read_csv(os.path.join(out_dir, "epoch_predictions.csv"))
-    subj_saved = pd.read_csv(os.path.join(out_dir, "subject_predictions.csv"))
+    ep_saved = pd.read_csv(ep_csv_path)
+    subj_saved = pd.read_csv(su_csv_path)
 
     # =========================================================================
     # STAGE 1d: Metrics Tables (Subject-Level Primary + Epoch-Level) + Figures
@@ -2532,6 +2588,20 @@ def self_test() -> None:
         c_all = compute_covariances(X_eeg, est)
         c_sub = compute_covariances(X_eeg[:4], est)
         assert np.allclose(c_all[:4], c_sub, atol=1e-12)
+
+    # 6. Verify fast NumPy compute_binary_metrics matches sklearn.metrics to 1e-12 (including ties)
+    y_t = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1])
+    p_t = np.array([0.1, 0.4, 0.5, 0.5, 0.8, 0.3, 0.5, 0.6, 0.9, 0.9, 0.2, 0.7])
+    yp_t = (p_t >= 0.5).astype(int)
+    bm = compute_binary_metrics(y_t, p_t)
+    assert abs(bm["accuracy"] - accuracy_score(y_t, yp_t)) < 1e-12
+    assert abs(bm["balanced_accuracy"] - balanced_accuracy_score(y_t, yp_t)) < 1e-12
+    assert abs(bm["sensitivity"] - recall_score(y_t, yp_t, pos_label=1)) < 1e-12
+    assert abs(bm["specificity"] - recall_score(y_t, yp_t, pos_label=0)) < 1e-12
+    assert abs(bm["f1"] - f1_score(y_t, yp_t, pos_label=1)) < 1e-12
+    assert abs(bm["kappa"] - cohen_kappa_score(y_t, yp_t)) < 1e-12
+    assert abs(bm["mcc"] - matthews_corrcoef(y_t, yp_t)) < 1e-12
+    assert abs(bm["auc"] - roc_auc_score(y_t, p_t)) < 1e-12
 
     print("utils.self_test() PASSED ALL ASSERTIONS!")
 
