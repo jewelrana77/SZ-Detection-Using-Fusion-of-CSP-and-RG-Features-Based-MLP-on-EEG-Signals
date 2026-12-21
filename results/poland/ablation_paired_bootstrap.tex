@@ -1,0 +1,17 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N=28): Paired subject-level bootstrap 95\% CIs (2,000 resamples) for fusion ablation and MLP vs best baseline.}
+\label{tab:poland_ablation_paired}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+comparison & balanced\_accuracy\_diff & balanced\_accuracy\_ci\_lo & balanced\_accuracy\_ci\_hi & balanced\_accuracy\_sig\_95 & auc\_diff & auc\_ci\_lo & auc\_ci\_hi & auc\_sig\_95 \\
+\midrule
+MLP\_Fused\_vs\_MLP\_CSP & 0.217900 & 0.110700 & 0.328600 & True & 0.191800 & 0.049000 & 0.361700 & True \\
+MLP\_Fused\_vs\_MLP\_RG & -0.014300 & -0.042900 & 0.014300 & False & -0.010700 & -0.040800 & 0.017900 & False \\
+MLP\_Fused\_vs\_BestBaseBalAcc\_CatBoost & -0.053600 & -0.132100 & 0.028600 & False & -0.023000 & -0.084200 & 0.033700 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

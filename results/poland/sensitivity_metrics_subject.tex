@@ -1,0 +1,18 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N=28): Stage 2 sensitivity analyses (MLP, same folds and seeds: Original vs S1 0.5--45 Hz vs S2 Ledoit-Wolf and minimal-ridge sample covariance).}
+\label{tab:poland_sensitivity_mlp}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+condition & model & Acc (\%) & BalAcc (\%) & Sens (\%) & Spec (\%) & F1 (\%) & Kappa (\%) & MCC (\%) & AUC (\%) \\
+\midrule
+original & MLP & 77.5$\pm$4.8 [66.1, 88.2] & 77.5$\pm$4.8 [66.1, 88.2] & 81.4$\pm$10.8 [71.4, 90.7] & 73.6$\pm$5.9 [53.6, 91.4] & 78.1$\pm$5.5 [68.4, 87.9] & 55.0$\pm$9.6 [32.1, 76.4] & 55.8$\pm$10.3 [34.8, 77.2] & 86.7$\pm$2.9 [74.1, 96.4] \\
+S1\_bp\_0.5\_45Hz & MLP & 78.9$\pm$4.9 [67.9, 89.3] & 78.9$\pm$4.9 [67.9, 89.3] & 85.0$\pm$10.4 [75.0, 93.6] & 72.9$\pm$5.6 [52.9, 91.4] & 79.9$\pm$5.4 [70.7, 89.1] & 57.9$\pm$9.8 [35.7, 78.6] & 58.9$\pm$10.7 [38.6, 79.2] & 87.0$\pm$2.9 [74.7, 96.5] \\
+S2\_cov\_lwf & MLP & 78.2$\pm$5.4 [66.8, 88.9] & 78.2$\pm$5.4 [66.8, 88.9] & 82.1$\pm$9.7 [70.0, 92.9] & 74.3$\pm$6.0 [54.3, 92.1] & 78.9$\pm$5.7 [68.2, 89.2] & 56.4$\pm$10.9 [33.6, 77.9] & 57.0$\pm$11.4 [35.3, 78.5] & 87.3$\pm$3.5 [74.8, 96.4] \\
+S2\_cov\_scm\_ridge & MLP & 80.0$\pm$3.5 [69.3, 90.0] & 80.0$\pm$3.5 [69.3, 90.0] & 85.0$\pm$8.6 [75.0, 93.6] & 75.0$\pm$6.9 [55.7, 92.1] & 80.8$\pm$3.9 [71.7, 90.0] & 60.0$\pm$6.9 [38.6, 80.0] & 60.9$\pm$7.3 [41.2, 81.1] & 87.0$\pm$2.9 [74.3, 96.6] \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

@@ -1,0 +1,18 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N=28): Stage 1c leakage diagnostic (Logistic Regression, old random-epoch vs new subject-wise 5-fold CV, real vs subject-level permuted labels).}
+\label{tab:poland_leakage_diag}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccccc}
+\toprule
+split\_type & label\_mode & n\_runs & leaked\_epoch\_pct\_mean & epoch\_bal\_acc\_mean & epoch\_bal\_acc\_sd & epoch\_auc\_mean & epoch\_auc\_sd & subj\_bal\_acc\_mean & subj\_bal\_acc\_sd & subj\_auc\_mean & subj\_auc\_sd \\
+\midrule
+new\_subject\_wise & permuted\_labels & 20 & 0.000000 & 0.497300 & 0.067600 & 0.502800 & 0.094500 & 0.475000 & 0.089800 & 0.489500 & 0.119200 \\
+new\_subject\_wise & real\_labels & 10 & 0.000000 & 0.738300 & 0.029800 & 0.828500 & 0.027200 & 0.735700 & 0.051100 & 0.839800 & 0.021400 \\
+old\_random\_epoch & permuted\_labels & 20 & 100.000000 & 0.979200 & 0.006900 & 0.995100 & 0.002000 & 1.000000 & 0.000000 & 1.000000 & 0.000000 \\
+old\_random\_epoch & real\_labels & 10 & 100.000000 & 0.994600 & 0.000700 & 0.999600 & 0.000200 & 1.000000 & 0.000000 & 1.000000 & 0.000000 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

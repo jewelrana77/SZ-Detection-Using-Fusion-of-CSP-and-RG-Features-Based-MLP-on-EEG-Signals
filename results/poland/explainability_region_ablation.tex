@@ -1,0 +1,24 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N=28): Stage 3c region ablation (MLP retrained from scratch on identical subject-wise folds).}
+\label{tab:poland_region_ablation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+mode & region & n\_channels\_used & balanced\_accuracy\_mean & balanced\_accuracy\_sd & auc\_mean & auc\_sd & diff\_vs\_full\_auc & diff\_vs\_full\_auc\_sig95 \\
+\midrule
+region\_only & Frontal & 7 & 0.632100 & 0.069500 & 0.637200 & 0.036800 & -0.229600 & True \\
+region\_removed & Frontal & 12 & 0.853600 & 0.048900 & 0.937800 & 0.030100 & 0.070900 & True \\
+region\_only & Central & 3 & 0.621400 & 0.051100 & 0.646900 & 0.054200 & -0.219900 & True \\
+region\_removed & Central & 16 & 0.800000 & 0.056300 & 0.882700 & 0.027700 & 0.015800 & False \\
+region\_only & Temporal & 4 & 0.789300 & 0.074200 & 0.815300 & 0.033300 & -0.051500 & False \\
+region\_removed & Temporal & 15 & 0.692900 & 0.051100 & 0.781600 & 0.045600 & -0.085200 & False \\
+region\_only & Parietal & 3 & 0.617900 & 0.044700 & 0.668900 & 0.030700 & -0.198000 & True \\
+region\_removed & Parietal & 16 & 0.785700 & 0.029200 & 0.828600 & 0.024100 & -0.038300 & False \\
+region\_only & Occipital & 2 & 0.557100 & 0.065600 & 0.631600 & 0.094700 & -0.235200 & True \\
+region\_removed & Occipital & 17 & 0.778600 & 0.064800 & 0.865300 & 0.028100 & -0.001500 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

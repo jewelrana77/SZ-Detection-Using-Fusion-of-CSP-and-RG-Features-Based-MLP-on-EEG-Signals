@@ -1,0 +1,17 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N=28): MLP feature ablation (CSP-only, RG-only, Fused) on identical subject-wise 10x5-fold splits.}
+\label{tab:poland_ablation_mlp}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+feature\_set & model & Acc (\%) & BalAcc (\%) & Sens (\%) & Spec (\%) & F1 (\%) & Kappa (\%) & MCC (\%) & AUC (\%) \\
+\midrule
+csp & MLP & 55.7$\pm$4.8 [47.1, 63.9] & 55.7$\pm$4.8 [47.1, 63.9] & 84.3$\pm$11.1 [70.0, 94.3] & 27.1$\pm$15.4 [16.4, 39.3] & 65.4$\pm$4.0 [56.5, 71.9] & 11.4$\pm$9.6 [-5.7, 27.9] & 13.7$\pm$12.4 [-9.1, 34.2] & 67.5$\pm$4.1 [50.5, 83.3] \\
+rg & MLP & 78.9$\pm$5.7 [68.2, 89.6] & 78.9$\pm$5.7 [68.2, 89.6] & 86.4$\pm$7.1 [76.4, 95.0] & 71.4$\pm$7.5 [52.1, 89.3] & 80.4$\pm$5.3 [72.0, 89.6] & 57.9$\pm$11.4 [36.4, 79.3] & 58.8$\pm$11.5 [39.2, 79.7] & 87.8$\pm$2.9 [75.2, 97.2] \\
+fused & MLP & 77.5$\pm$4.8 [66.1, 88.2] & 77.5$\pm$4.8 [66.1, 88.2] & 81.4$\pm$10.8 [71.4, 90.7] & 73.6$\pm$5.9 [53.6, 91.4] & 78.1$\pm$5.5 [68.4, 87.9] & 55.0$\pm$9.6 [32.1, 76.4] & 55.8$\pm$10.3 [34.8, 77.2] & 86.7$\pm$2.9 [74.1, 96.4] \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
