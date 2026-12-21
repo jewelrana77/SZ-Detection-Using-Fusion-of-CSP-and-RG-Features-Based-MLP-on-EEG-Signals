@@ -84,8 +84,11 @@ def _nice_name(m: str) -> str:
         "M3d_MB_RG_FBCSP_ShrinkLDA": "M3d: MB-RG+FBCSP (LDA)",
         "M3e_MB_Full_ShrinkLDA": "M3e: MB-Full+Disp (LDA)",
         "M4_ShrinkLDA_MB_RG": "M4: ShrinkLDA (MB-RG)",
+        "M4_ShrinkLDA_MB_RG_FBCSP": "M4: ShrinkLDA (MB-RG+FBCSP)",
+        "M4_ShrinkLDA_MB_Full": "M4: ShrinkLDA (MB-Full+Disp)",
         "M4_NestedL2LR_MB_RG": "M4: Nested L2-LR (MB-RG)",
         "M4_NestedL2LR_MB_RG_FBCSP": "M4: Nested L2-LR (MB-RG+FBCSP)",
+        "M4_NestedL2LR_MB_Full": "M4: Nested L2-LR (MB-Full+Disp)",
         "M4_NestedSVM_MB_RG": "M4: Nested RBF-SVM (MB-RG)",
         "M4_BandExpert_Equal_MB_RG": "M4: BandExpert-Equal (MB-RG)",
         "M4_BandExpert_MetaLR_MB_RG": "M4: BandExpert-MetaLR (MB-RG)",
@@ -114,7 +117,10 @@ def plot_ablation_ladder(imp_dir: str, ds_title: str, best_m0_base: str) -> None
         "M3a_MB_PSD_ShrinkLDA",
         "M3b_MB_FBCSP_ShrinkLDA",
         "M4_ShrinkLDA_MB_RG",
+        "M4_ShrinkLDA_MB_RG_FBCSP",
+        "M4_ShrinkLDA_MB_Full",
         "M4_NestedL2LR_MB_RG",
+        "M4_NestedL2LR_MB_Full",
         "M4_NestedSVM_MB_RG",
         "M4_BandExpert_Equal_MB_RG",
         "M4_BandExpert_MetaLR_MB_RG",
@@ -122,7 +128,7 @@ def plot_ablation_ladder(imp_dir: str, ds_title: str, best_m0_base: str) -> None
         "M4_CatBoost_MB_RG",
         "M4_NestedBaggedMLP_MB_RG",
         "M4_NestedBaggedMLP_MB_RG_FBCSP",
-        "S_NoGamma_1_30Hz_BandExpertEqual",
+        "S_NoGamma_1_30Hz_ShrinkLDA",
     ]
     order = [m for m in order if m in m5.index]
     sub = m5.loc[order]
@@ -223,9 +229,9 @@ def plot_improved_roc_and_cm(imp_dir: str, orig_dir: str, ds_title: str, best_m0
         ("M0 Orig MLP", m0_5f[m0_5f["model"] == "MLP"], "#d62728", "--"),
         (f"M0 Orig {best_m0_base}", m0_5f[m0_5f["model"] == best_m0_base], "#ff7f0e", "--"),
         ("M4 ShrinkLDA (MB-RG)", imp_5f[imp_5f["model"] == "M4_ShrinkLDA_MB_RG"], "#1f77b4", "-"),
-        ("M4 Nested L2-LR (MB-RG)", imp_5f[imp_5f["model"] == "M4_NestedL2LR_MB_RG"], "#2ca02c", "-"),
-        ("M4 BandExpert-Equal", imp_5f[imp_5f["model"] == "M4_BandExpert_Equal_MB_RG"], "#17becf", "-"),
-        ("M4 NestedBagged-MLP", imp_5f[imp_5f["model"] == "M4_NestedBaggedMLP_MB_RG"], "#9467bd", "-"),
+        ("M4 ShrinkLDA (MB-Full)", imp_5f[imp_5f["model"] == "M4_ShrinkLDA_MB_Full"], "#2ca02c", "-"),
+        ("M4 BandExpert-MetaLR", imp_5f[imp_5f["model"] == "M4_BandExpert_MetaLR_MB_RG"], "#17becf", "-"),
+        ("M4 NestedBagged-MLP (+FBCSP)", imp_5f[imp_5f["model"] == "M4_NestedBaggedMLP_MB_RG_FBCSP"], "#9467bd", "-"),
     ]
 
     # ROC curve
@@ -294,8 +300,10 @@ def plot_cross_dataset_figures(results_root: str) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(14.0, 5.8), dpi=300, sharey=True)
     m4_models = [
         "M4_ShrinkLDA_MB_RG",
+        "M4_ShrinkLDA_MB_RG_FBCSP",
+        "M4_ShrinkLDA_MB_Full",
         "M4_NestedL2LR_MB_RG",
-        "M4_NestedL2LR_MB_RG_FBCSP",
+        "M4_NestedL2LR_MB_Full",
         "M4_NestedSVM_MB_RG",
         "M4_BandExpert_Equal_MB_RG",
         "M4_BandExpert_MetaLR_MB_RG",
@@ -303,7 +311,7 @@ def plot_cross_dataset_figures(results_root: str) -> None:
         "M4_CatBoost_MB_RG",
         "M4_NestedBaggedMLP_MB_RG",
         "M4_NestedBaggedMLP_MB_RG_FBCSP",
-        "S_NoGamma_1_30Hz_BandExpertEqual",
+        "S_NoGamma_1_30Hz_ShrinkLDA",
     ]
     y_pos = np.arange(len(m4_models))
     for ax, (ds, title) in zip(axes, [("moscow", "Dataset-1: Moscow (N=84)"), ("poland", "Dataset-2: Poland RepOD (N=28)")]):
@@ -333,8 +341,8 @@ def plot_cross_dataset_figures(results_root: str) -> None:
 
     # 3. Cross-dataset Permuted-Label Leakage Verification Control
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.6), dpi=300, sharey=True)
-    ctrl_models = ["M4_ShrinkLDA_MB_RG", "M4_NestedL2LR_MB_RG", "M4_BandExpert_Equal_MB_RG", "M4_BandExpert_MetaLR_MB_RG", "M4_NestedBaggedMLP_MB_RG"]
-    short = ["ShrinkLDA", "Nested\nL2-LR", "BandExp\nEqual", "BandExp\nMetaLR", "Nested\nBagMLP"]
+    ctrl_models = ["M4_ShrinkLDA_MB_RG", "M4_ShrinkLDA_MB_Full", "M4_NestedL2LR_MB_RG", "M4_BandExpert_MetaLR_MB_RG", "M4_NestedBaggedMLP_MB_RG"]
+    short = ["ShrinkLDA\n(MB-RG)", "ShrinkLDA\n(MB-Full)", "Nested\nL2-LR", "BandExp\nMetaLR", "Nested\nBagMLP"]
     x = np.arange(len(ctrl_models))
     w = 0.36
     for ax, (ds, title) in zip(axes, [("moscow", "Dataset-1: Moscow (N=84)"), ("poland", "Dataset-2: Poland RepOD (N=28)")]):

@@ -317,8 +317,11 @@ def run_dataset_improved(dataset_key: str) -> None:
     # 4b. ShrinkLDA, Nested-L2-LR, Nested-SVM, XGBoost, CatBoost (10x5-fold + LOSO)
     m4_specs = [
         ("M4_ShrinkLDA_MB_RG", lambda tr, yt, te, sd: ui.fit_predict_shrink_lda(rep, tr, yt, te, bands=ui.BAND_ORDER, feature_mode="mb_rg")),
+        ("M4_ShrinkLDA_MB_RG_FBCSP", lambda tr, yt, te, sd: ui.fit_predict_shrink_lda(rep, tr, yt, te, bands=ui.BAND_ORDER, feature_mode="mb_rg_fbcsp")),
+        ("M4_ShrinkLDA_MB_Full", lambda tr, yt, te, sd: ui.fit_predict_shrink_lda(rep, tr, yt, te, bands=ui.BAND_ORDER, feature_mode="mb_full")),
         ("M4_NestedL2LR_MB_RG", lambda tr, yt, te, sd: ui.fit_predict_nested_l2_lr(rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_rg")[0]),
         ("M4_NestedL2LR_MB_RG_FBCSP", lambda tr, yt, te, sd: ui.fit_predict_nested_l2_lr(rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_rg_fbcsp")[0]),
+        ("M4_NestedL2LR_MB_Full", lambda tr, yt, te, sd: ui.fit_predict_nested_l2_lr(rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_full")[0]),
         ("M4_NestedSVM_MB_RG", lambda tr, yt, te, sd: ui.fit_predict_nested_svm(rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_rg")),
         ("M4_XGBoost_MB_RG", lambda tr, yt, te, sd: ui.fit_predict_tree_model("XGBoost", rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_rg")),
         ("M4_CatBoost_MB_RG", lambda tr, yt, te, sd: ui.fit_predict_tree_model("CatBoost", rep, tr, yt, te, seed=sd, bands=ui.BAND_ORDER, feature_mode="mb_rg")),
@@ -472,18 +475,21 @@ def run_dataset_improved(dataset_key: str) -> None:
         from sklearn.model_selection import StratifiedKFold
         skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=700 + p_i)
         p_lda = np.zeros(len(y_subj))
+        p_lda_full = np.zeros(len(y_subj))
         p_lr = np.zeros(len(y_subj))
         p_be = np.zeros(len(y_subj))
         p_bm = np.zeros(len(y_subj))
         for fi, (tr_i, te_i) in enumerate(skf.split(np.zeros((len(y_subj), 1)), y_perm)):
             assert set(tr_i).isdisjoint(set(te_i))
             p_lda[te_i] = ui.fit_predict_shrink_lda(rep, tr_i, y_perm[tr_i], te_i)
+            p_lda_full[te_i] = ui.fit_predict_shrink_lda(rep, tr_i, y_perm[tr_i], te_i, feature_mode="mb_full")
             p_lr[te_i], _ = ui.fit_predict_nested_l2_lr(rep, tr_i, y_perm[tr_i], te_i, seed=700 + p_i * 10 + fi)
             bo = ui.fit_predict_band_experts(rep, tr_i, y_perm[tr_i], te_i, seed=700 + p_i * 10 + fi)
             p_be[te_i] = bo["prob_equal"]
             p_bm[te_i] = bo["prob_meta"]
         for mname, probs in [
             ("M4_ShrinkLDA_MB_RG", p_lda),
+            ("M4_ShrinkLDA_MB_Full", p_lda_full),
             ("M4_NestedL2LR_MB_RG", p_lr),
             ("M4_BandExpert_Equal_MB_RG", p_be),
             ("M4_BandExpert_MetaLR_MB_RG", p_bm),
