@@ -30,7 +30,10 @@ import seaborn as sns
 import shap
 from pyriemann.estimation import Covariances
 from pyriemann.tangentspace import TangentSpace
+from scipy.linalg import pinv
 from scipy.stats import rankdata, spearmanr
+from mne.decoding.base import _handle_restr_mat, _smart_ged
+from mne.decoding.csp import _csp_mod
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -332,6 +335,28 @@ def compute_covariances(X: np.ndarray, estimator: str = "oas") -> np.ndarray:
 # =============================================================================
 # Leak-Free CSP + Riemannian Tangent Space + Scaler Pipeline
 # =============================================================================
+# Diagnostic counters recording any numerical CSP rank/ridge fallbacks
+CSP_FALLBACK_COUNTS: Dict[str, int] = {"rank_minus_1": 0, "reg_1e6": 0}
+
+
+def compute_csp_epoch_matrices(X: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Precompute strictly epoch-independent CSP covariance (C_ep) and
+    second-moment power (G_ep) matrices per epoch.
+
+    Each epoch is processed completely independently (zero cross-epoch or
+    cross-subject sharing). Mathematically identical to
+    mne.decoding.CSP(reg=None, log=True, cov_est='epoch') to < 1e-12
+    (asserted in self_test) while avoiding repeated O(N*C*T) recomputation
+    across cross-validation folds.
+    """
+    C_ep = np.stack(
+        [mne.cov._regularized_covariance(e, reg=None, verbose=False) for e in X]
+    ).astype(np.float64)
+    G_ep = (np.einsum("nct,ndt->ncd", X, X) / float(X.shape[2])).astype(np.float64)
+    assert np.all(np.isfinite(C_ep)) and np.all(np.isfinite(G_ep))
+    return C_ep, G_ep
+
+
 class CSPRGPipeline:
     """Fits CSP, Riemannian TangentSpace, and StandardScaler on train data only."""
 
@@ -348,27 +373,126 @@ class CSPRGPipeline:
         self.feature_mode = feature_mode
         self.scale = scale
         self.csp = None
+        self._csp_filters: Optional[np.ndarray] = None
+        self._csp_patterns: Optional[np.ndarray] = None
         self.ts = None
         self.scaler = StandardScaler() if scale else None
+
+    @property
+    def csp_patterns(self) -> Optional[np.ndarray]:
+        """Return (n_comp, n_ch) Haufe et al. (2014) spatial patterns."""
+        if self._csp_patterns is not None:
+            return self._csp_patterns
+        if self.csp is not None:
+            n_comp = min(self.n_csp_components, self.csp.patterns_.shape[1])
+            return self.csp.patterns_[:n_comp, :]
+        return None
+
+    def _fit_csp_from_mats(
+        self, C_train: np.ndarray, G_train: np.ndarray, y_train: np.ndarray
+    ) -> np.ndarray:
+        """Exact MNE GED CSP fitted from strictly per-epoch train matrices."""
+        n_ch = C_train.shape[1]
+        n_comp = min(self.n_csp_components, n_ch)
+        S = C_train[y_train == 0].mean(axis=0)
+        R = C_train[y_train == 1].mean(axis=0)
+        C_ref = 0.5 * (S + R)
+        info = mne.create_info(n_ch, 1000.0, "eeg")
+        eigs = np.linalg.eigvalsh(C_ref)
+        rk = max(1, int(np.sum(eigs > eigs[-1] * 1e-12)))
+        sw = np.array([int((y_train == 0).sum()), int((y_train == 1).sum())])
+
+        try:
+            restr = _handle_restr_mat(C_ref, "restricting", info, {"eeg": rk})
+            evals, evecs = _smart_ged(S, R, restr, R_func=sum)
+        except np.linalg.LinAlgError:
+            if rk > 1 and (rk - 1) >= n_comp:
+                restr = _handle_restr_mat(C_ref, "restricting", info, {"eeg": rk - 1})
+                evals, evecs = _smart_ged(S, R, restr, R_func=sum)
+                CSP_FALLBACK_COUNTS["rank_minus_1"] += 1
+            else:
+                eps = 1e-6 * float(np.trace(C_ref)) / float(n_ch)
+                eye = np.eye(n_ch, dtype=np.float64)
+                S_r, R_r = S + eps * eye, R + eps * eye
+                C_r = 0.5 * (S_r + R_r)
+                restr = _handle_restr_mat(C_r, "restricting", info, {"eeg": n_ch})
+                evals, evecs = _smart_ged(S_r, R_r, restr, R_func=sum)
+                CSP_FALLBACK_COUNTS["reg_1e6"] += 1
+
+        evals, evecs, _ = _csp_mod(
+            evals, evecs, np.stack([S, R]), evecs_order="mutual_info", sample_weights=sw
+        )
+        n_use = min(n_comp, evecs.shape[1])
+        self._csp_filters = evecs.T[:n_use].copy()
+        self._csp_patterns = pinv(evecs)[:n_use].copy()
+        pwr = np.einsum("kc,ncd,kd->nk", self._csp_filters, G_train, self._csp_filters)
+        return np.log(np.maximum(pwr, 1e-300))
 
     def _fit_csp(self, X_train: np.ndarray, y_train: np.ndarray) -> np.ndarray:
         n_ch = X_train.shape[1]
         n_comp = min(self.n_csp_components, n_ch)
-        # If rank is C-1 (e.g., avg-ref 2-ch subset), guard n_comp
+        # Try exact original MNE CSP (reg=None, automatic rank) first.
+        try:
+            self.csp = mne.decoding.CSP(
+                n_components=n_comp, reg=None, log=True, cov_est="epoch"
+            )
+            return self.csp.fit_transform(X_train, y_train)
+        except np.linalg.LinAlgError:
+            pass
+
+        # Fallback 1: average-referenced EEG has true rank <= C-1; when MNE's
+        # automatic rank tolerance overestimates rank=C on a numerically zero
+        # eigenvalue (~1e-26), explicitly restrict to rank=C-1 with reg=None.
+        if n_ch - 1 >= n_comp:
+            try:
+                self.csp = mne.decoding.CSP(
+                    n_components=n_comp,
+                    reg=None,
+                    rank={"eeg": n_ch - 1},
+                    log=True,
+                    cov_est="epoch",
+                )
+                out = self.csp.fit_transform(X_train, y_train)
+                CSP_FALLBACK_COUNTS["rank_minus_1"] += 1
+                if CSP_FALLBACK_COUNTS["rank_minus_1"] <= 5:
+                    print(
+                        f"    [CSP numerical note] Used exact rank={n_ch - 1} (reg=None) after "
+                        f"LinAlgError on rank-deficient avg-ref covariance "
+                        f"(count={CSP_FALLBACK_COUNTS['rank_minus_1']}).",
+                        flush=True,
+                    )
+                return out
+            except np.linalg.LinAlgError:
+                pass
+
+        # Fallback 2: minimal numerical Tikhonov ridge (1e-6) if rank < C-1
+        # (e.g., flat channel in a small channel subset).
         self.csp = mne.decoding.CSP(
-            n_components=n_comp, reg=None, log=True, cov_est="epoch"
+            n_components=n_comp, reg=1e-6, log=True, cov_est="epoch"
         )
-        return self.csp.fit_transform(X_train, y_train)
+        out = self.csp.fit_transform(X_train, y_train)
+        CSP_FALLBACK_COUNTS["reg_1e6"] += 1
+        if CSP_FALLBACK_COUNTS["reg_1e6"] <= 5:
+            print(
+                f"    [CSP numerical note] Used minimal reg=1e-6 after LinAlgError "
+                f"(count={CSP_FALLBACK_COUNTS['reg_1e6']}).",
+                flush=True,
+            )
+        return out
 
     def fit_transform(
         self,
         X_train: np.ndarray,
         y_train: np.ndarray,
         cov_train: Optional[np.ndarray] = None,
+        csp_mats_train: Optional[Tuple[np.ndarray, np.ndarray]] = None,
     ) -> np.ndarray:
         parts = []
         if self.feature_mode in ("fused", "csp"):
-            f_csp = self._fit_csp(X_train, y_train)
+            if csp_mats_train is not None:
+                f_csp = self._fit_csp_from_mats(csp_mats_train[0], csp_mats_train[1], y_train)
+            else:
+                f_csp = self._fit_csp(X_train, y_train)
             parts.append(f_csp)
         if self.feature_mode in ("fused", "rg"):
             if cov_train is None:
@@ -387,10 +511,20 @@ class CSPRGPipeline:
         self,
         X: np.ndarray,
         cov: Optional[np.ndarray] = None,
+        G_csp: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         parts = []
         if self.feature_mode in ("fused", "csp"):
-            f_csp = self.csp.transform(X)
+            if self._csp_filters is not None:
+                G_use = (
+                    G_csp
+                    if G_csp is not None
+                    else (np.einsum("nct,ndt->ncd", X, X) / float(X.shape[2]))
+                )
+                pwr = np.einsum("kc,ncd,kd->nk", self._csp_filters, G_use, self._csp_filters)
+                f_csp = np.log(np.maximum(pwr, 1e-300))
+            else:
+                f_csp = self.csp.transform(X)
             parts.append(f_csp)
         if self.feature_mode in ("fused", "rg"):
             if cov is None:
@@ -513,6 +647,8 @@ def train_mlp_subject_wise(
     cov_estimator: str = "oas",
     n_csp_components: int = 6,
     return_artifacts: bool = False,
+    csp_mats_train: Optional[Tuple[np.ndarray, np.ndarray]] = None,
+    G_csp_test: Optional[np.ndarray] = None,
 ):
     """Fit CSP+RG+Scaler on inner-train subjects only, train MLP with subject-wise
     early stopping, and predict probabilities on outer test subjects."""
@@ -525,15 +661,19 @@ def train_mlp_subject_wise(
         scale=True,
     )
     F_tr = pipe.fit_transform(
-        X_train[inner_tr],
+        X_train[inner_tr] if X_train is not None else None,
         y_train[inner_tr],
         cov_train=cov_train[inner_tr] if cov_train is not None else None,
+        csp_mats_train=(csp_mats_train[0][inner_tr], csp_mats_train[1][inner_tr])
+        if csp_mats_train is not None
+        else None,
     )
     F_val = pipe.transform(
-        X_train[inner_val],
+        X_train[inner_val] if X_train is not None else None,
         cov=cov_train[inner_val] if cov_train is not None else None,
+        G_csp=csp_mats_train[1][inner_val] if csp_mats_train is not None else None,
     )
-    F_te = pipe.transform(X_test, cov=cov_test)
+    F_te = pipe.transform(X_test, cov=cov_test, G_csp=G_csp_test)
 
     keras.backend.clear_session()
     model = build_mlp(F_tr.shape[1], seed=seed)
@@ -978,6 +1118,7 @@ def run_leakage_diagnostic(
     seeds: Sequence[int] = SEEDS_10,
     n_perms: int = LEAKAGE_PERM_N,
     cov_estimator: str = "oas",
+    csp_mats: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> pd.DataFrame:
     """Compare OLD random-epoch StratifiedKFold vs NEW StratifiedGroupKFold
     with LogisticRegression under real labels and subject-level permuted labels."""
@@ -1001,8 +1142,18 @@ def run_leakage_diagnostic(
             leaked_count += sum(1 for s in subject_ids[te_idx] if s in tr_s)
 
             pipe = CSPRGPipeline(n_csp_components=6, cov_estimator=cov_estimator, feature_mode="fused", scale=True)
-            F_tr = pipe.fit_transform(X[tr_idx], y_use[tr_idx], cov_train=covs[tr_idx])
-            F_te = pipe.transform(X[te_idx], cov=covs[te_idx])
+            need_x = (covs is None) or (csp_mats is None)
+            F_tr = pipe.fit_transform(
+                X[tr_idx] if need_x else None,
+                y_use[tr_idx],
+                cov_train=covs[tr_idx],
+                csp_mats_train=(csp_mats[0][tr_idx], csp_mats[1][tr_idx]) if csp_mats is not None else None,
+            )
+            F_te = pipe.transform(
+                X[te_idx] if need_x else None,
+                cov=covs[te_idx],
+                G_csp=csp_mats[1][te_idx] if csp_mats is not None else None,
+            )
             clf = LogisticRegression(max_iter=1000, random_state=seed)
             clf.fit(F_tr, y_use[tr_idx])
             oof_prob[te_idx] = predict_pos_proba(clf, F_te)
@@ -1771,6 +1922,7 @@ def evaluate_all_models_on_splits(
     n_csp_components: int = 6,
     models_to_run: Optional[Sequence[str]] = None,
     capture_explainability: bool = False,
+    csp_mats: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Tuple[pd.DataFrame, List[np.ndarray], List[Dict]]:
     """Run MLP and baseline classifiers on pre-verified subject-disjoint splits.
 
@@ -1794,11 +1946,15 @@ def evaluate_all_models_on_splits(
         # Double-check zero subject overlap in every single fold
         assert set(subject_ids[tr_idx]).isdisjoint(set(subject_ids[te_idx]))
 
-        X_tr, X_te = X[tr_idx], X[te_idx]
+        need_x = (covs is None) or (csp_mats is None)
+        X_tr = X[tr_idx] if need_x else None
+        X_te = X[te_idx] if need_x else None
         y_tr, y_te = y[tr_idx], y[te_idx]
         s_tr, s_te = subject_ids[tr_idx], subject_ids[te_idx]
         c_tr = covs[tr_idx] if covs is not None else None
         c_te = covs[te_idx] if covs is not None else None
+        cm_tr = (csp_mats[0][tr_idx], csp_mats[1][tr_idx]) if csp_mats is not None else None
+        g_te = csp_mats[1][te_idx] if csp_mats is not None else None
 
         # 1. Baselines (fit CSP + RG + Scaler strictly on outer training subjects)
         if run_baselines or capture_explainability:
@@ -1808,12 +1964,11 @@ def evaluate_all_models_on_splits(
                 feature_mode=feature_mode,
                 scale=True,
             )
-            F_tr_out = pipe_outer.fit_transform(X_tr, y_tr, cov_train=c_tr)
-            F_te_out = pipe_outer.transform(X_te, cov=c_te)
+            F_tr_out = pipe_outer.fit_transform(X_tr, y_tr, cov_train=c_tr, csp_mats_train=cm_tr)
+            F_te_out = pipe_outer.transform(X_te, cov=c_te, G_csp=g_te)
 
-            if capture_explainability and pipe_outer.csp is not None:
-                n_comp = min(n_csp_components, X.shape[1])
-                csp_patterns_list.append(pipe_outer.csp.patterns_[:n_comp, :].copy())
+            if capture_explainability and pipe_outer.csp_patterns is not None:
+                csp_patterns_list.append(pipe_outer.csp_patterns.copy())
 
             if run_baselines:
                 baselines = get_baselines(seed=seed * 10 + fold_idx)
@@ -1854,6 +2009,8 @@ def evaluate_all_models_on_splits(
                 cov_estimator=cov_estimator,
                 n_csp_components=n_csp_components,
                 return_artifacts=capture_explainability,
+                csp_mats_train=cm_tr,
+                G_csp_test=g_te,
             )
             if capture_explainability:
                 probs_mlp, keras_model, _, F_tr_mlp, F_te_mlp = res
@@ -1915,6 +2072,7 @@ def evaluate_loso(
     subject_ids: np.ndarray,
     covs: np.ndarray,
     cov_estimator: str = "oas",
+    csp_mats: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Run Leave-One-Subject-Out CV across all 7 models with strict disjointness assertions."""
     loso_splits = generate_loso_splits(y, subject_ids)
@@ -1944,6 +2102,7 @@ def evaluate_loso(
         feature_mode="fused",
         cov_estimator=cov_estimator,
         capture_explainability=False,
+        csp_mats=csp_mats,
     )
     return fold_df, epoch_df
 
@@ -1972,11 +2131,12 @@ def run_dataset_pipeline(
     print(f"\n{'='*72}\nSTARTING FULL PIPELINE: {dataset_title}\n{'='*72}")
 
     # -------------------------------------------------------------------------
-    # Load data (0.5-63.5 Hz, average reference) and precompute per-epoch OAS covs
+    # Load data (0.5-63.5 Hz, average reference) and precompute per-epoch covs
     # -------------------------------------------------------------------------
     X_orig, y, subject_ids, loaded_chs = loader_fn(l_freq=0.5, h_freq=63.5, avg_ref=True)
     assert loaded_chs == ch_names
     cov_oas = compute_covariances(X_orig, "oas")
+    csp_mats_orig = compute_csp_epoch_matrices(X_orig)
 
     # Verify fused feature dimension assertion
     feat_names, groups = get_feature_groups(ch_names, regions, n_csp=6)
@@ -2012,6 +2172,7 @@ def run_dataset_pipeline(
                 X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
                 cv_scheme="5fold_sgkf", condition="original", feature_mode="fused",
                 cov_estimator="oas", models_to_run=["MLP"], capture_explainability=True,
+                csp_mats=csp_mats_orig,
             )
             # Assert exact reproducibility against saved Stage 1b MLP predictions
             p_old = ep_5fold_df[ep_5fold_df["model"] == "MLP"].sort_values(["repeat", "epoch_idx"])["prob_sz"].to_numpy()
@@ -2035,13 +2196,15 @@ def run_dataset_pipeline(
             feature_mode="fused",
             cov_estimator="oas",
             capture_explainability=True,
+            csp_mats=csp_mats_orig,
         )
         print(f"  10x5-fold done in {time.time() - t0:.1f}s", flush=True)
 
         t0 = time.time()
         print(f"--- Stage 1b: Leave-One-Subject-Out (all 7 models) ---", flush=True)
         fold_loso_df, ep_loso_df = evaluate_loso(
-            X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, cov_estimator="oas"
+            X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, cov_estimator="oas",
+            csp_mats=csp_mats_orig,
         )
         fold_loso_df.to_csv(loso_fold_path, index=False)
         print(f"  LOSO done in {time.time() - t0:.1f}s", flush=True)
@@ -2145,7 +2308,8 @@ def run_dataset_pipeline(
     t0 = time.time()
     print("\n--- Stage 1c: Leakage Diagnostic (LogisticRegression, real vs 20 subject-level permutations) ---")
     diag_df = run_leakage_diagnostic(
-        X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, seeds=SEEDS_10, n_perms=LEAKAGE_PERM_N
+        X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, seeds=SEEDS_10, n_perms=LEAKAGE_PERM_N,
+        csp_mats=csp_mats_orig,
     )
     diag_df.to_csv(os.path.join(out_dir, "leakage_diagnostic.csv"), index=False)
     diag_sum = (
@@ -2197,12 +2361,12 @@ def run_dataset_pipeline(
     ep_csp, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="ablation", feature_mode="csp", cov_estimator="oas",
-        models_to_run=abl_sens_models,
+        models_to_run=abl_sens_models, csp_mats=csp_mats_orig,
     )
     ep_rg, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="ablation", feature_mode="rg", cov_estimator="oas",
-        models_to_run=abl_sens_models,
+        models_to_run=abl_sens_models, csp_mats=csp_mats_orig,
     )
     ep_fused_copy = ep_5fold_df.copy()
     ep_fused_copy["condition"] = "ablation"
@@ -2272,23 +2436,24 @@ def run_dataset_pipeline(
     X_s1, y_s1, s_s1, _ = loader_fn(l_freq=0.5, h_freq=45.0, avg_ref=True)
     assert np.array_equal(y, y_s1) and np.array_equal(subject_ids, s_s1)
     cov_s1_oas = compute_covariances(X_s1, "oas")
+    csp_mats_s1 = compute_csp_epoch_matrices(X_s1)
     cov_lwf = compute_covariances(X_orig, "lwf")
     cov_scm_r = compute_covariances(X_orig, "scm_ridge")
 
     ep_s1, _, _ = evaluate_all_models_on_splits(
         X=X_s1, y=y, subject_ids=subject_ids, covs=cov_s1_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S1_bp_0.5_45Hz", feature_mode="fused", cov_estimator="oas",
-        models_to_run=abl_sens_models,
+        models_to_run=abl_sens_models, csp_mats=csp_mats_s1,
     )
     ep_s2_lwf, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_lwf, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S2_cov_lwf", feature_mode="fused", cov_estimator="lwf",
-        models_to_run=abl_sens_models,
+        models_to_run=abl_sens_models, csp_mats=csp_mats_orig,
     )
     ep_s2_scm, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_scm_r, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S2_cov_scm_ridge", feature_mode="fused", cov_estimator="scm_ridge",
-        models_to_run=abl_sens_models,
+        models_to_run=abl_sens_models, csp_mats=csp_mats_orig,
     )
 
     ep_sens = pd.concat([ep_5fold_df, ep_s1, ep_s2_lwf, ep_s2_scm], ignore_index=True)
@@ -2393,10 +2558,12 @@ def run_dataset_pipeline(
         nc_splits = generate_sgkf_splits(y_perm, subject_ids, seeds=[500 + nc_rep], n_splits=5)
         for _, seed, fold_idx, tr_idx, te_idx in nc_splits:
             probs_nc, km_nc, _, _, F_te_nc = train_mlp_subject_wise(
-                X_orig[tr_idx], y_perm[tr_idx], subject_ids[tr_idx], X_orig[te_idx],
+                None, y_perm[tr_idx], subject_ids[tr_idx], None,
                 cov_train=cov_oas[tr_idx], cov_test=cov_oas[te_idx],
                 seed=seed * 100 + fold_idx, feature_mode="fused", cov_estimator="oas",
                 return_artifacts=True,
+                csp_mats_train=(csp_mats_orig[0][tr_idx], csp_mats_orig[1][tr_idx]),
+                G_csp_test=csp_mats_orig[1][te_idx],
             )
             nc_artifacts.append(
                 {
@@ -2472,11 +2639,16 @@ def run_dataset_pipeline(
         for mode, idx_list in [("region_only", only_idx), ("region_removed", rem_idx)]:
             X_sub = X_orig[:, idx_list, :]
             cov_sub = compute_covariances(X_sub, "oas")
+            csp_sub = (
+                csp_mats_orig[0][:, idx_list][:, :, idx_list],
+                csp_mats_orig[1][:, idx_list][:, :, idx_list],
+            )
             ep_sub, _, _ = evaluate_all_models_on_splits(
                 X=X_sub, y=y, subject_ids=subject_ids, covs=cov_sub, splits=splits_5fold,
                 cv_scheme="5fold_sgkf", condition=f"{mode}_{reg_name}", feature_mode="fused",
                 cov_estimator="oas", n_csp_components=min(6, len(idx_list)),
                 models_to_run=["MLP", "LogisticRegression"],
+                csp_mats=csp_sub,
             )
             subj_sub = aggregate_epoch_to_subject(ep_sub)
             for m in ["MLP", "LogisticRegression"]:
@@ -2541,6 +2713,7 @@ def run_dataset_pipeline(
         os.path.join(fig_dir, "fig_shap_groups.png"),
     )
     print(f"  Stage 3d done in {time.time() - t0:.1f}s")
+    print(f"  [CSP Fallback Summary] {dict(CSP_FALLBACK_COUNTS)}", flush=True)
 
     print(f"\nCOMPLETED {dataset_title} IN {(time.time() - t_start)/60.0:.1f} MINUTES!\n")
 
@@ -2602,6 +2775,22 @@ def self_test() -> None:
     assert abs(bm["kappa"] - cohen_kappa_score(y_t, yp_t)) < 1e-12
     assert abs(bm["mcc"] - matthews_corrcoef(y_t, yp_t)) < 1e-12
     assert abs(bm["auc"] - roc_auc_score(y_t, p_t)) < 1e-12
+
+    # 7. Verify fast precomputed-cov CSP matches mne.decoding.CSP to < 1e-11
+    y_eeg = np.array([0] * 6 + [1] * 6, dtype=np.int64)
+    # Give class 1 distinct channel variance so eigenvalues are well-separated
+    X_eeg2 = X_eeg.copy()
+    X_eeg2[y_eeg == 1, :4, :] *= 2.0
+    X_eeg2 -= X_eeg2.mean(axis=1, keepdims=True)
+    C_all, G_all = compute_csp_epoch_matrices(X_eeg2)
+    C_sub, G_sub = compute_csp_epoch_matrices(X_eeg2[:4])
+    assert np.allclose(C_all[:4], C_sub, atol=1e-14) and np.allclose(G_all[:4], G_sub, atol=1e-14)
+    p_slow = CSPRGPipeline(n_csp_components=6, feature_mode="csp", scale=False)
+    p_fast = CSPRGPipeline(n_csp_components=6, feature_mode="csp", scale=False)
+    f_slow = p_slow.fit_transform(X_eeg2, y_eeg)
+    f_fast = p_fast.fit_transform(X_eeg2, y_eeg, csp_mats_train=(C_all, G_all))
+    assert np.allclose(f_slow, f_fast, atol=1e-11), f"Fast CSP diff: {np.max(np.abs(f_slow - f_fast))}"
+    assert np.allclose(np.abs(p_slow.csp_patterns), np.abs(p_fast.csp_patterns), atol=1e-11)
 
     print("utils.self_test() PASSED ALL ASSERTIONS!")
 
