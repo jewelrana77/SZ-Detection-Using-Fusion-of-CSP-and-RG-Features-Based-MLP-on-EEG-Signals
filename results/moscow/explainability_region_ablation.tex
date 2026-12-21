@@ -1,0 +1,24 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-1: Moscow Adolescent EEG (MAEDS, N=84): Stage 3c region ablation (MLP retrained from scratch on identical subject-wise folds).}
+\label{tab:moscow_region_ablation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+mode & region & n\_channels\_used & balanced\_accuracy\_mean & balanced\_accuracy\_sd & auc\_mean & auc\_sd & diff\_vs\_full\_auc & diff\_vs\_full\_auc\_sig95 \\
+\midrule
+region\_only & Frontal & 4 & 0.545300 & 0.058700 & 0.617000 & 0.044000 & -0.230700 & True \\
+region\_removed & Frontal & 12 & 0.772100 & 0.041900 & 0.838600 & 0.033600 & -0.009100 & False \\
+region\_only & Central & 3 & 0.508500 & 0.060300 & 0.507700 & 0.061700 & -0.340000 & True \\
+region\_removed & Central & 13 & 0.816100 & 0.042700 & 0.873900 & 0.030000 & 0.026200 & True \\
+region\_only & Temporal & 4 & 0.784900 & 0.045400 & 0.837200 & 0.036800 & -0.010500 & False \\
+region\_removed & Temporal & 12 & 0.687000 & 0.068600 & 0.745100 & 0.068400 & -0.102600 & True \\
+region\_only & Parietal & 3 & 0.513800 & 0.044800 & 0.520900 & 0.056500 & -0.326800 & True \\
+region\_removed & Parietal & 13 & 0.764200 & 0.041600 & 0.828500 & 0.040600 & -0.019200 & False \\
+region\_only & Occipital & 2 & 0.568300 & 0.046400 & 0.582300 & 0.029000 & -0.265400 & True \\
+region\_removed & Occipital & 14 & 0.752300 & 0.058000 & 0.827900 & 0.049700 & -0.019800 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

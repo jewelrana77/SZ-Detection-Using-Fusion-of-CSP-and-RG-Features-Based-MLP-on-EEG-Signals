@@ -1,0 +1,20 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-1: Moscow Adolescent EEG (MAEDS, N=84): Paired subject-level bootstrap 95\% CIs for Stage 2 sensitivity analyses minus Original.}
+\label{tab:moscow_sensitivity_paired}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+model & comparison & balanced\_accuracy\_diff & balanced\_accuracy\_ci\_lo & balanced\_accuracy\_ci\_hi & balanced\_accuracy\_sig\_95 & auc\_diff & auc\_ci\_lo & auc\_ci\_hi & auc\_sig\_95 \\
+\midrule
+MLP & S1\_bp\_0.5\_45Hz\_minus\_original & 0.001500 & -0.005700 & 0.008600 & False & -0.000300 & -0.003100 & 0.002500 & False \\
+MLP & S2\_cov\_lwf\_minus\_original & 0.000300 & -0.010900 & 0.011600 & False & 0.001700 & -0.003200 & 0.006900 & False \\
+MLP & S2\_cov\_scm\_ridge\_minus\_original & -0.001500 & -0.012600 & 0.009700 & False & 0.001000 & -0.006100 & 0.008200 & False \\
+XGBoost & S1\_bp\_0.5\_45Hz\_minus\_original & 0.002900 & -0.009100 & 0.015200 & False & 0.000400 & -0.005000 & 0.005600 & False \\
+XGBoost & S2\_cov\_lwf\_minus\_original & 0.000800 & -0.014100 & 0.014500 & False & -0.000200 & -0.006300 & 0.006000 & False \\
+XGBoost & S2\_cov\_scm\_ridge\_minus\_original & -0.008200 & -0.022700 & 0.006700 & False & -0.006100 & -0.017300 & 0.004000 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

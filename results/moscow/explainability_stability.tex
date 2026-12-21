@@ -1,0 +1,26 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-1: Moscow Adolescent EEG (MAEDS, N=84): Stability of permutation importance rankings (pairwise Spearman $\rho$) across repeats and folds, plus permuted-label negative control.}
+\label{tab:moscow_perm_stability}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+group\_type & label\_mode & axis & metric & spearman\_mean & spearman\_sd & spearman\_min & spearman\_max \\
+\midrule
+Channels & real & across\_10\_repeats & drop\_auc & 0.599500 & 0.163800 & 0.241200 & 0.882400 \\
+Channels & real & across\_50\_folds & drop\_auc & 0.214300 & 0.257800 & -0.576500 & 0.843300 \\
+Channels & permuted\_negctrl & across\_5\_negctrl\_repeats & drop\_auc & -0.090600 & 0.255400 & -0.491200 & 0.388200 \\
+Channels & real & across\_10\_repeats & drop\_bacc & 0.298000 & 0.238600 & -0.438200 & 0.717600 \\
+Channels & real & across\_50\_folds & drop\_bacc & 0.112500 & 0.270500 & -0.770600 & 0.825600 \\
+Channels & permuted\_negctrl & across\_5\_negctrl\_repeats & drop\_bacc & -0.018200 & 0.270200 & -0.402900 & 0.294100 \\
+Regions & real & across\_10\_repeats & drop\_auc & 0.851100 & 0.137500 & 0.400000 & 1.000000 \\
+Regions & real & across\_50\_folds & drop\_auc & 0.498300 & 0.382100 & -0.900000 & 1.000000 \\
+Regions & permuted\_negctrl & across\_5\_negctrl\_repeats & drop\_auc & -0.180000 & 0.719300 & -0.900000 & 0.900000 \\
+Regions & real & across\_10\_repeats & drop\_bacc & 0.788900 & 0.172200 & 0.300000 & 1.000000 \\
+Regions & real & across\_50\_folds & drop\_bacc & 0.449300 & 0.379000 & -0.700000 & 1.000000 \\
+Regions & permuted\_negctrl & across\_5\_negctrl\_repeats & drop\_bacc & 0.100000 & 0.444700 & -0.600000 & 0.800000 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
