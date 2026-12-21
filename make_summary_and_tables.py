@@ -187,16 +187,24 @@ def plot_old_vs_new(results_dir: str) -> None:
         ax.set_ylabel("Performance (%)", fontsize=10)
         ax.set_title(ds_label, fontsize=11, fontweight="bold")
         ax.grid(axis="y", alpha=0.25)
-        if ds_key == "moscow":
-            ax.legend(fontsize=8, loc="lower left")
 
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.96),
+        ncol=2,
+        fontsize=8.5,
+        frameon=True,
+    )
     fig.suptitle(
         "Impact of Removing Subject Leakage: OLD Manuscript vs NEW Subject-Wise Evaluation",
         fontsize=12,
         fontweight="bold",
-        y=1.02,
+        y=1.03,
     )
-    plt.tight_layout()
+    plt.tight_layout(rect=[0, 0, 1, 0.87])
     fig.savefig(os.path.join(results_dir, "fig_old_vs_new_comparison.png"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
