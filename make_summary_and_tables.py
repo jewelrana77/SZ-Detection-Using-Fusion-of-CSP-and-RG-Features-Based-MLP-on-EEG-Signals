@@ -126,12 +126,20 @@ def verify_dataset_outputs(ds_dir: str, expected_n_subj: int, expected_n_ep: int
         ]
         tab_val = float(ms_5f.loc[ms_5f["model"] == m, "balanced_accuracy_mean"].iloc[0])
         assert abs(np.mean(rep_baccs) - tab_val) < 1e-9, f"Mismatch for {m}: {np.mean(rep_baccs)} vs {tab_val}"
+        rep_aucs = [
+            utils.compute_binary_metrics(g["y_true"].to_numpy(), g["prob_sz"].to_numpy())["auc"]
+            for _, g in sub.groupby("repeat")
+        ]
+        tab_auc = float(ms_5f.loc[ms_5f["model"] == m, "auc_mean"].iloc[0])
+        assert abs(np.mean(rep_aucs) - tab_auc) < 1e-9, f"AUC mismatch for {m}"
 
         sub_l = su_df[(su_df["cv_scheme"] == "loso") & (su_df["model"] == m)]
         assert len(sub_l) == expected_n_subj
-        lo_bacc = utils.compute_binary_metrics(sub_l["y_true"].to_numpy(), sub_l["prob_sz"].to_numpy())["balanced_accuracy"]
+        lo_m = utils.compute_binary_metrics(sub_l["y_true"].to_numpy(), sub_l["prob_sz"].to_numpy())
         tab_lo = float(ms_lo.loc[ms_lo["model"] == m, "balanced_accuracy_mean"].iloc[0])
-        assert abs(lo_bacc - tab_lo) < 1e-9
+        assert abs(lo_m["balanced_accuracy"] - tab_lo) < 1e-9
+        tab_lo_auc = float(ms_lo.loc[ms_lo["model"] == m, "auc_mean"].iloc[0])
+        assert abs(lo_m["auc"] - tab_lo_auc) < 1e-9
 
     ep_5f_mlp = ep_df[(ep_df["cv_scheme"] == "5fold_sgkf") & (ep_df["model"] == "MLP")]
     assert len(ep_5f_mlp) == expected_n_ep * 10
@@ -341,6 +349,67 @@ def generate_summary_md(results_dir: str) -> None:
                 f"{'Yes' if r['balanced_accuracy_sig_95'] else 'No'} | "
                 f"{100*r['auc_diff']:+.1f} [{100*r['auc_ci_lo']:+.1f}, {100*r['auc_ci_hi']:+.1f}] | "
                 f"{'Yes' if r['auc_sig_95'] else 'No'} |"
+            )
+
+        # Stage 3 Explainability Summary (programmatically read from CSVs)
+        csp_c = pd.read_csv(os.path.join(ds_dir, "explainability_csp_consistency.csv"))
+        perm_r = pd.read_csv(os.path.join(ds_dir, "explainability_perm_importance_real.csv"))
+        perm_n = pd.read_csv(os.path.join(ds_dir, "explainability_perm_importance_negctrl.csv")).set_index("group")
+        stab = pd.read_csv(os.path.join(ds_dir, "explainability_stability.csv"))
+        reg_ab = pd.read_csv(os.path.join(ds_dir, "explainability_region_ablation.csv"))
+        shap_g = pd.read_csv(os.path.join(ds_dir, "explainability_shap_groups.csv")).set_index("group")
+
+        lines += [
+            "",
+            "### Stage 3 Out-of-Fold Explainability Summary (Original MLP; Tangent Features Are Whitened-Space Only)",
+            "",
+            "**3a. CSP Spatial Pattern Cross-Fold Consistency (Haufe et al., 2014; 50 Folds):** "
+            + ", ".join(
+                f"{r['component']} `|cos|={r['abs_cos_50folds_mean']:.2f}±{r['abs_cos_50folds_sd']:.2f}`"
+                for _, r in csp_c.iterrows()
+            ),
+            "",
+            "**3b/3d/3e. Feature-Block & Scalp-Region Permutation Importance (50 perms × 10 repeats) & Held-Out SHAP (Repeat 0):**",
+            "",
+            "| Group | # Feats | Real ΔAUC (mean±SD) | Neg-Ctrl ΔAUC | Real ΔBalAcc (mean±SD) | Neg-Ctrl ΔBalAcc | Subject Sum |SHAP| |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        blk_reg = perm_r[perm_r["group"].str.startswith(("BLOCK_", "REG_"))].copy()
+        blk_reg["is_reg"] = blk_reg["group"].str.startswith("REG_").astype(int)
+        blk_reg = blk_reg.sort_values(["is_reg", "drop_auc_mean"], ascending=[True, False])
+        for _, r in blk_reg.iterrows():
+            g = r["group"]
+            rn = perm_n.loc[g]
+            sh = shap_g.loc[g]
+            lines.append(
+                f"| `{g}` | {int(r['n_features'])} | "
+                f"{r['drop_auc_mean']:+.4f} ± {r['drop_auc_repeat_sd']:.4f} | "
+                f"{rn['drop_auc_mean']:+.4f} | "
+                f"{r['drop_bacc_mean']:+.4f} ± {r['drop_bacc_repeat_sd']:.4f} | "
+                f"{rn['drop_bacc_mean']:+.4f} | "
+                f"{sh['mean_subj_abs_shap_sum']:.4f} |"
+            )
+
+        lines += [
+            "",
+            "**3e. Importance Rank Stability (Pairwise Spearman ρ):** "
+            + "; ".join(
+                f"{r['group_type']} {r['label_mode']} ({r['axis']}, {r['metric']}): `{r['spearman_mean']:+.2f}±{r['spearman_sd']:.2f}`"
+                for _, r in stab[stab["metric"] == "drop_auc"].iterrows()
+            ),
+            "",
+            "**3c. Retrained Region Ablation (MLP, Subject-Level 10×5-fold):**",
+            "",
+            "| Mode | Region | # Ch | Subject BalAcc (%) | Subject AUC (%) | ΔAUC vs Full (pp) | Sig (95%) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for _, r in reg_ab[reg_ab["model"] == "MLP"].iterrows():
+            lines.append(
+                f"| `{r['mode']}` | {r['region']} | {int(r['n_channels_used'])} | "
+                f"{100*r['balanced_accuracy_mean']:.1f} ± {100*r['balanced_accuracy_sd']:.1f} | "
+                f"{100*r['auc_mean']:.1f} ± {100*r['auc_sd']:.1f} | "
+                f"{100*r['diff_vs_full_auc']:+.1f} | "
+                f"{'Yes' if r['diff_vs_full_auc_sig95'] else 'No'} |"
             )
 
         lines.append("")

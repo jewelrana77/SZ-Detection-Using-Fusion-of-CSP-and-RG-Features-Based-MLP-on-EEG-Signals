@@ -209,3 +209,21 @@ Per Integrity Rules 1 and 4, I have **stopped here** without modifying any metho
      - *(Option A — Manuscript Table 5 / README):* Library default hyperparameters, no class weighting, with train-fold `StandardScaler`.
      - *(Option B — Repo notebooks):* Exact notebook hyperparameters (`class_weight='balanced'`, `max_depth=8`, `n_estimators=200`, etc.) without `StandardScaler`.
 4. **Python environment:** Your system Python is 3.14 (which lacks TensorFlow/MNE wheels), and `uv` is installed. Confirm it is okay for me to create a local project virtual environment (`.venv`, git-ignored) with Python 3.12 and pinned packages (`requirements.txt`) for running Stage 1b onward.
+
+---
+
+## 9. Post-Audit Raw-Data Verification Addendum (Verified Upon Loading Official Datasets)
+
+After approval to proceed with official data downloads and the manuscript-aligned protocol (`fix/subject-wise-cv`), loading the official Moscow (`brain.bio.msu.ru`) and Poland/RepOD (`doi:10.18150/repod.0107441`, 100% MD5-verified) files revealed three additional technical findings that are recorded here for complete audit transparency:
+
+1. **Exact Poland old-split leakage confirmed on real per-subject epoch counts:** The 28 official RepOD EDF files yield **1,790 epochs** total (807 HC across `h01`–`h14`, 983 SZ across `s01`–`s14`; per-subject epoch counts range from **46 to 135**, median **57**). Running the legacy `StratifiedKFold(5, shuffle=True, random_state=42)` on the real array confirms **1,790 / 1,790 test epochs (100.00%)** leak their subject into the training fold across all 5 folds.
+2. **Legacy Poland channel-order scrambling bug (`h12.edf`):** In the official RepOD archive, 27 of 28 EDF files store channels in the order `Fp2, F8, T4, T6, O2, Fp1, F7, T3, T5, O1, F4, C4, P4, F3, C3, P3, Fz, Cz, Pz`, whereas **`h12.edf` stores the 19 channels in a different order** (`Fp1, Fp2, F3, F4, ...`). None of the legacy notebooks called `raw.pick(canonical_order)` before converting to NumPy arrays, silently scrambling `h12`'s spatial channels relative to the other 27 subjects. Our corrected `utils.load_poland()` explicitly aligns all 28 recordings to the canonical 19-channel list before referencing and filtering.
+3. **Rank deficiency & flat-channel epochs make pure unregularized sample covariance (`scm`) mathematically impossible in `TangentSpace`:**
+   - Average referencing reduces the rank of every covariance matrix from $C$ to $C-1$ (a structural zero eigenvalue) on **both** Moscow and Poland.
+   - In addition, Poland subject `s14.edf` contains **34 out of 135 epochs** where one EEG channel is identically flat/zero (`min_ch_std ~ 1e-25 V`), reducing epoch rank further.
+   - Consequently, `Covariances(estimator='scm')` fails inside `pyriemann.tangentspace.TangentSpace` with `ValueError: Matrices must be positive definite` on both datasets. Therefore, **Stage 1b uses `Covariances(estimator='oas')`** (exact match to all 7 legacy notebooks, guaranteed SPD), and **Stage 2 S2** compares OAS against **Ledoit-Wolf (`lwf`)** and **minimal-ridge sample covariance (`scm_ridge`: `scm + 1e-6 * (trace(C)/C) * I`)** on identical folds and seeds.
+4. **Resolved Stage 1b protocol summary (documented in full in `RESEARCH_LOG.md`):**
+   - **Datasets:** Dataset-1 (Moscow, N=84) and Dataset-2 (Poland/RepOD, N=28) only; Dataset-3 (ASZED) completely excluded.
+   - **Preprocessing:** `0.5–63.5 Hz` band-pass + average reference on both datasets (Stage 2 S1 tests `0.5–45 Hz`).
+   - **Features:** 6 CSP (`reg=None, log=True, cov_est='epoch'`) + $C(C+1)/2$ Riemannian tangent space (`oas`) + `StandardScaler` — all fitted strictly inside training subjects only.
+   - **Models:** Manuscript Fig. 9 / Table 5 MLP (`128 -> BN -> Drop(0.3) -> 64 -> BN -> Drop(0.3) -> 2`, L2 `0.001`, Adam `1e-3`, `EarlyStopping(patience=15, restore_best_weights=True)` + `ReduceLROnPlateau(factor=0.5)` monitored on a strictly subject-disjoint inner 80/20 training-subject split) + 6 untuned library-default baselines (no class weighting).
