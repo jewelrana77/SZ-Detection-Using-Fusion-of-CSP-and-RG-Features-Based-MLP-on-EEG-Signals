@@ -134,9 +134,9 @@ def load_multiband_dataset(
         n_samp = 2560
         info = mne.create_info(ch_names=ch_names, sfreq=sfreq, ch_types=["eeg"] * 16)
         file_specs = []
-        for sub, label in [("norm", 0), ("sch", 1)]:
-            for fp in sorted(glob.glob(os.path.join(base_dir, sub, "*.eea"))):
-                sid = f"{sub}_{os.path.splitext(os.path.basename(fp))[0]}"
+        for sub, prefix, label in [("norm", "HC", 0), ("sch", "SZ", 1)]:
+            for fp in sorted(glob.glob(os.path.join(base_dir, sub, "**", "*.eea"), recursive=True)):
+                sid = f"{prefix}_{os.path.splitext(os.path.basename(fp))[0]}"
                 file_specs.append((fp, sid, label))
         assert len(file_specs) == 84
 
