@@ -572,7 +572,7 @@ def get_baselines(seed: int) -> Dict[str, object]:
         "KNN": KNeighborsClassifier(),
         "XGBoost": XGBClassifier(random_state=seed, eval_metric="logloss", n_jobs=1),
         "CatBoost": CatBoostClassifier(
-            random_seed=seed, verbose=False, thread_count=4
+            random_seed=seed, verbose=False, thread_count=-1, allow_writing_files=False
         ),
     }
 
@@ -1760,7 +1760,10 @@ def evaluate_all_models_on_splits(
     csp_patterns_list: List[np.ndarray] = []
     mlp_fold_artifacts: List[Dict] = []
 
-    for rep_idx, seed, fold_idx, tr_idx, te_idx in splits:
+    import time as _time
+    _t_loop = _time.time()
+    n_total_splits = len(splits)
+    for split_i, (rep_idx, seed, fold_idx, tr_idx, te_idx) in enumerate(splits):
         # Double-check zero subject overlap in every single fold
         assert set(subject_ids[tr_idx]).isdisjoint(set(subject_ids[te_idx]))
 
@@ -1863,6 +1866,18 @@ def evaluate_all_models_on_splits(
                         "y_pred": int(probs_mlp[idx_local] >= 0.5),
                     }
                 )
+
+        if cv_scheme == "5fold_sgkf" and fold_idx == 4:
+            print(
+                f"    [{condition}/{feature_mode}] repeat {rep_idx+1} complete "
+                f"({split_i+1}/{n_total_splits} folds, {_time.time()-_t_loop:.1f}s)",
+                flush=True,
+            )
+        elif cv_scheme == "loso" and ((split_i + 1) % 14 == 0 or split_i + 1 == n_total_splits):
+            print(
+                f"    [LOSO] {split_i+1}/{n_total_splits} subjects done ({_time.time()-_t_loop:.1f}s)",
+                flush=True,
+            )
 
     return pd.DataFrame(epoch_rows), csp_patterns_list, mlp_fold_artifacts
 
@@ -2107,18 +2122,31 @@ def run_dataset_pipeline(
     print(diag_sum[["split_type", "label_mode", "leaked_epoch_pct_mean", "epoch_bal_acc_mean", "subj_auc_mean"]].to_string(index=False))
     print(f"  Stage 1c done in {time.time() - t0:.1f}s")
 
+    # Identify best baseline on Fused features from Stage 1b (by BalAcc and by AUC)
+    ms_1b_5f = pd.read_csv(os.path.join(out_dir, "metrics_subject_5fold.csv"))
+    fused_base_1b = ms_1b_5f[ms_1b_5f["model"] != "MLP"]
+    best_base_bacc = fused_base_1b.sort_values("balanced_accuracy_mean", ascending=False).iloc[0]["model"]
+    best_base_auc = fused_base_1b.sort_values("auc_mean", ascending=False).iloc[0]["model"]
+
+    # Models for Stage 1e CSP/RG ablations and Stage 2 sensitivities (MLP + 5 fast baselines + CatBoost if best)
+    abl_sens_models = ["MLP", "LogisticRegression", "RandomForest", "SVM", "KNN", "XGBoost"]
+    if "CatBoost" in (best_base_bacc, best_base_auc):
+        abl_sens_models.append("CatBoost")
+
     # =========================================================================
     # STAGE 1e: Ablation on Identical Folds (CSP-only, RG-only, Fused) + Paired CIs
     # =========================================================================
     t0 = time.time()
-    print("\n--- Stage 1e: Feature Ablation (CSP-only, RG-only vs Fused on identical folds) ---")
+    print("\n--- Stage 1e: Feature Ablation (CSP-only, RG-only vs Fused on identical folds) ---", flush=True)
     ep_csp, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="ablation", feature_mode="csp", cov_estimator="oas",
+        models_to_run=abl_sens_models,
     )
     ep_rg, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="ablation", feature_mode="rg", cov_estimator="oas",
+        models_to_run=abl_sens_models,
     )
     ep_fused_copy = ep_5fold_df.copy()
     ep_fused_copy["condition"] = "ablation"
@@ -2129,7 +2157,8 @@ def run_dataset_pipeline(
 
     abl_s_rows, abl_e_rows = [], []
     for fset in ["csp", "rg", "fused"]:
-        for m in all_models:
+        m_list = all_models if fset == "fused" else abl_sens_models
+        for m in m_list:
             sm = summarize_subject_metrics_with_bootstrap(
                 subj_abl[(subj_abl["feature_set"] == fset) & (subj_abl["model"] == m)]
             )
@@ -2154,11 +2183,6 @@ def run_dataset_pipeline(
         out_path=os.path.join(out_dir, "ablation_metrics_subject.tex"),
     )
 
-    # Identify best baseline on Fused features (by subject-level BalAcc and by AUC)
-    fused_base = abl_s_df[(abl_s_df["feature_set"] == "fused") & (abl_s_df["model"] != "MLP")]
-    best_base_bacc = fused_base.sort_values("balanced_accuracy_mean", ascending=False).iloc[0]["model"]
-    best_base_auc = fused_base.sort_values("auc_mean", ascending=False).iloc[0]["model"]
-
     pairs = [
         ("MLP_Fused_vs_MLP_CSP", ("fused", "MLP"), ("csp", "MLP")),
         ("MLP_Fused_vs_MLP_RG", ("fused", "MLP"), ("rg", "MLP")),
@@ -2182,13 +2206,13 @@ def run_dataset_pipeline(
         label=f"tab:{dataset_key}_ablation_paired",
         out_path=os.path.join(out_dir, "ablation_paired_bootstrap.tex"),
     )
-    print(f"  Stage 1e done in {time.time() - t0:.1f}s (Best baseline BalAcc={best_base_bacc}, AUC={best_base_auc})")
+    print(f"  Stage 1e done in {time.time() - t0:.1f}s (Best baseline BalAcc={best_base_bacc}, AUC={best_base_auc})", flush=True)
 
     # =========================================================================
     # STAGE 2: Pre-Specified Sensitivity Analyses (S1: 0.5-45 Hz; S2: LWF & SCM-ridge)
     # =========================================================================
     t0 = time.time()
-    print("\n--- Stage 2: Sensitivity Analyses (S1: 0.5-45 Hz; S2: LWF and SCM-ridge) ---")
+    print("\n--- Stage 2: Sensitivity Analyses (S1: 0.5-45 Hz; S2: LWF and SCM-ridge) ---", flush=True)
     X_s1, y_s1, s_s1, _ = loader_fn(l_freq=0.5, h_freq=45.0, avg_ref=True)
     assert np.array_equal(y, y_s1) and np.array_equal(subject_ids, s_s1)
     cov_s1_oas = compute_covariances(X_s1, "oas")
@@ -2198,14 +2222,17 @@ def run_dataset_pipeline(
     ep_s1, _, _ = evaluate_all_models_on_splits(
         X=X_s1, y=y, subject_ids=subject_ids, covs=cov_s1_oas, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S1_bp_0.5_45Hz", feature_mode="fused", cov_estimator="oas",
+        models_to_run=abl_sens_models,
     )
     ep_s2_lwf, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_lwf, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S2_cov_lwf", feature_mode="fused", cov_estimator="lwf",
+        models_to_run=abl_sens_models,
     )
     ep_s2_scm, _, _ = evaluate_all_models_on_splits(
         X=X_orig, y=y, subject_ids=subject_ids, covs=cov_scm_r, splits=splits_5fold,
         cv_scheme="5fold_sgkf", condition="S2_cov_scm_ridge", feature_mode="fused", cov_estimator="scm_ridge",
+        models_to_run=abl_sens_models,
     )
 
     ep_sens = pd.concat([ep_5fold_df, ep_s1, ep_s2_lwf, ep_s2_scm], ignore_index=True)
@@ -2215,7 +2242,8 @@ def run_dataset_pipeline(
     sens_conds = ["original", "S1_bp_0.5_45Hz", "S2_cov_lwf", "S2_cov_scm_ridge"]
     sens_s_rows, sens_e_rows = [], []
     for cond in sens_conds:
-        for m in all_models:
+        m_list = all_models if cond == "original" else abl_sens_models
+        for m in m_list:
             sm = summarize_subject_metrics_with_bootstrap(
                 subj_sens[(subj_sens["condition"] == cond) & (subj_sens["model"] == m)]
             )
