@@ -1,0 +1,32 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Raw datasets (never commit EEG data)
+data/
+data_official/
+dataverse_files/
+data_2/
+data_3/
+*.edf
+*.eea
+*.zip
+*.npy
+*.npz
+*.h5
+*.keras
+
+# Secrets (never commit credentials)
+kaggle.json
+.env
+*.key
+
+# OS artifacts
+.DS_Store
+Thumbs.db
