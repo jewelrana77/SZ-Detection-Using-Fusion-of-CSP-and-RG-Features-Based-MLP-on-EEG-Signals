@@ -1,0 +1,22 @@
+\begin{table}[ht]
+\centering
+\small
+\caption{N1 Disentangled Geometry and SW-ShrinkLDA Results — Dataset-2: Poland RepOD (N=28)}
+\begin{tabular}{lccccc}
+\toprule
+Model & Subj Acc (\%) [95\% CI] & BalAcc (\%) & AUC (\%) [95\% CI] & Brier & LOSO Acc/AUC (\%) \\
+\midrule
+N1\_PowerOnly\_SW\_ShrinkLDA & 68.9 [53.9, 83.2] & 68.9 & 70.1 [50.4, 87.9] & 0.227 & 67.9 / 61.7 \\
+N1\_PowerOnly\_SW\_CatBoost & 73.9 [59.6, 86.8] & 73.9 & 74.9 [54.6, 91.7] & 0.206 & 67.9 / 68.4 \\
+N1\_CorrRG\_SW\_ShrinkLDA & 80.7 [66.4, 92.9] & 80.7 & 83.1 [65.0, 97.1] & 0.167 & 82.1 / 81.1 \\
+N1\_CorrRG\_SW\_SVM & 84.6 [73.6, 94.6] & 84.6 & 90.2 [75.6, 99.3] & 0.124 & 85.7 / 90.3 \\
+N1\_CorrRG\_SW\_CatBoost & 88.9 [79.3, 97.1] & 88.9 & 93.5 [81.6, 99.9] & 0.100 & 85.7 / 94.9 \\
+N1\_CovRG\_SW\_ShrinkLDA & 77.1 [62.5, 90.4] & 77.1 & 84.3 [67.9, 96.8] & 0.163 & 75.0 / 81.6 \\
+N1\_CovFull\_SW\_ShrinkLDA & 73.2 [58.2, 87.2] & 73.2 & 82.3 [65.3, 95.8] & 0.174 & 71.4 / 78.1 \\
+N1\_Disentangled\_SW\_ShrinkLDA & 79.6 [65.3, 92.5] & 79.6 & 81.8 [64.1, 96.4] & 0.178 & 78.6 / 78.6 \\
+N1\_Disentangled\_SW\_SVM & 85.0 [72.9, 95.4] & 85.0 & 89.2 [73.8, 99.0] & 0.125 & 85.7 / 90.3 \\
+N1\_Disentangled\_SW\_CatBoost & 86.8 [76.8, 95.7] & 86.8 & 91.4 [78.9, 98.9] & 0.109 & 85.7 / 93.9 \\
+N1\_RiemKernel\_CovFBCSP & 75.7 [61.4, 87.9] & 75.7 & 85.3 [68.4, 96.9] & 0.158 & 78.6 / 86.2 \\
+\bottomrule
+\end{tabular}
+\end{table}

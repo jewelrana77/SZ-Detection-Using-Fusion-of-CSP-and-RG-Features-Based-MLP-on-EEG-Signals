@@ -1,0 +1,22 @@
+\begin{table}[ht]
+\centering
+\small
+\caption{N1 Disentangled Geometry and SW-ShrinkLDA Results — Dataset-1: Moscow (N=84)}
+\begin{tabular}{lccccc}
+\toprule
+Model & Subj Acc (\%) [95\% CI] & BalAcc (\%) & AUC (\%) [95\% CI] & Brier & LOSO Acc/AUC (\%) \\
+\midrule
+N1\_PowerOnly\_SW\_ShrinkLDA & 71.7 [63.3, 79.2] & 71.5 & 76.7 [67.1, 85.0] & 0.197 & 75.0 / 75.1 \\
+N1\_PowerOnly\_SW\_CatBoost & 80.8 [73.6, 87.3] & 80.7 & 88.2 [80.9, 94.1] & 0.140 & 83.3 / 90.5 \\
+N1\_CorrRG\_SW\_ShrinkLDA & 84.8 [78.1, 90.7] & 84.7 & 92.1 [86.3, 96.6] & 0.110 & 86.9 / 94.3 \\
+N1\_CorrRG\_SW\_SVM & 81.7 [74.6, 88.1] & 81.2 & 89.9 [82.7, 95.3] & 0.128 & 84.5 / 91.3 \\
+N1\_CorrRG\_SW\_CatBoost & 84.2 [76.7, 91.3] & 84.1 & 90.4 [83.3, 96.0] & 0.127 & 83.3 / 89.9 \\
+N1\_CovRG\_SW\_ShrinkLDA & 85.0 [78.7, 90.8] & 84.9 & 93.6 [88.7, 97.2] & 0.102 & 88.1 / 95.4 \\
+N1\_CovFull\_SW\_ShrinkLDA & 86.3 [80.1, 92.3] & 86.2 & 94.9 [90.7, 97.9] & 0.091 & 88.1 / 96.9 \\
+N1\_Disentangled\_SW\_ShrinkLDA & 86.4 [80.5, 91.8] & 86.3 & 94.3 [89.9, 97.7] & 0.094 & 89.3 / 96.7 \\
+N1\_Disentangled\_SW\_SVM & 84.3 [78.0, 90.5] & 83.9 & 93.2 [88.3, 97.2] & 0.105 & 84.5 / 94.0 \\
+N1\_Disentangled\_SW\_CatBoost & 84.6 [77.5, 91.1] & 84.5 & 93.2 [87.7, 97.5] & 0.109 & 85.7 / 93.0 \\
+N1\_RiemKernel\_CovFBCSP & 86.4 [80.7, 91.7] & 86.3 & 92.7 [86.8, 97.3] & 0.103 & 86.9 / 92.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
