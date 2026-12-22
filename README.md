@@ -91,6 +91,8 @@ Please cite the original dataset publications:
 | `ERRATUM.md` | Item-by-item map of invalidated manuscript tables/figures and their verified replacements |
 | `METHODOLOGY_IMPROVEMENT.md` | Leak-free multi-band Riemannian (`1–45 Hz`) & subject-balanced methodology upgrades (`improve/methodology`) |
 | `utils_improved.py`, `run_improved.py`, `run_improved_m6_epoch.py`, `make_improved_report.py` | Improved multi-band pipeline (M1–M6), EMG-free `1–30 Hz` check, 5×5 spectral-spatial analysis, and verified `results/improved/` reports |
+| `NOVELTY_REPORT.md` | Four leak-free novelty extensions (N1–N4): scale-invariant `Corr-RG` vs power, cross-site transfer paradox (`Moscow ↔ Poland`), `1–20 Hz` & non-temporal EMG stress tests, and conformal/selective abstention |
+| `novelty_extensions.py`, `make_novelty_report.py` | Full N1–N4 experiment suite, provenance verifications (`< 1e-9`), LaTeX tables, and 300-dpi figures under `results/novelty/` |
 | `requirements.txt` | Pinned Python 3.12 package versions used to produce all saved results |
 | `legacy_leaky_cv/` | Original 7 notebooks archived untouched with a superseded notice |
 
