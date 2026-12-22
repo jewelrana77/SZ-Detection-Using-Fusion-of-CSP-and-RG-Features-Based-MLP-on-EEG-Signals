@@ -1,0 +1,24 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-1: Moscow Adolescent EEG (N = 84, 39 HC / 45 SZ): Spectral frequency-band standalone and leave-one-band-out ablation (ShrinkLDA, 10x5-fold).}
+\label{tab:moscow_band_ablation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccccc}
+\toprule
+mode & band & bal\_acc\_mean & bal\_acc\_sd & bal\_acc\_ci\_lo & bal\_acc\_ci\_hi & auc\_mean & auc\_sd & auc\_ci\_lo & auc\_ci\_hi & diff\_vs\_all5\_auc & diff\_vs\_all5\_auc\_sig95 \\
+\midrule
+band\_only & Delta & 0.800300 & 0.025200 & 0.716100 & 0.871800 & 0.873000 & 0.007900 & 0.790400 & 0.942500 & -0.052400 & True \\
+band\_removed & Delta & 0.845200 & 0.020600 & 0.776800 & 0.911100 & 0.920800 & 0.020400 & 0.857600 & 0.968400 & -0.004700 & False \\
+band\_only & Theta & 0.743300 & 0.021400 & 0.660700 & 0.824800 & 0.841800 & 0.019300 & 0.753000 & 0.920000 & -0.083600 & True \\
+band\_removed & Theta & 0.869800 & 0.029000 & 0.806200 & 0.929800 & 0.937500 & 0.017400 & 0.878900 & 0.981000 & 0.012000 & True \\
+band\_only & Alpha & 0.816900 & 0.033900 & 0.746700 & 0.886800 & 0.899500 & 0.020400 & 0.826500 & 0.958100 & -0.026000 & False \\
+band\_removed & Alpha & 0.825800 & 0.030700 & 0.752000 & 0.892200 & 0.906400 & 0.017900 & 0.836700 & 0.961600 & -0.019100 & True \\
+band\_only & Beta & 0.866300 & 0.015700 & 0.796600 & 0.926600 & 0.930900 & 0.008700 & 0.867100 & 0.977600 & 0.005500 & False \\
+band\_removed & Beta & 0.844400 & 0.031200 & 0.776600 & 0.907500 & 0.914300 & 0.019600 & 0.844600 & 0.967300 & -0.011200 & False \\
+band\_only & LowGamma & 0.805800 & 0.018600 & 0.724900 & 0.879100 & 0.880700 & 0.016100 & 0.802100 & 0.946100 & -0.044700 & True \\
+band\_removed & LowGamma & 0.847600 & 0.028900 & 0.781400 & 0.910900 & 0.929200 & 0.019500 & 0.869400 & 0.974200 & 0.003700 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

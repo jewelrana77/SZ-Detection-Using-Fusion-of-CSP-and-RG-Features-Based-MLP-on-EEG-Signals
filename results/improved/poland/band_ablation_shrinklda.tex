@@ -1,0 +1,24 @@
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset-2: Poland RepOD EEG (N = 28, 14 HC / 14 SZ): Spectral frequency-band standalone and leave-one-band-out ablation (ShrinkLDA, 10x5-fold).}
+\label{tab:poland_band_ablation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccccccc}
+\toprule
+mode & band & bal\_acc\_mean & bal\_acc\_sd & bal\_acc\_ci\_lo & bal\_acc\_ci\_hi & auc\_mean & auc\_sd & auc\_ci\_lo & auc\_ci\_hi & diff\_vs\_all5\_auc & diff\_vs\_all5\_auc\_sig95 \\
+\midrule
+band\_only & Delta & 0.725000 & 0.044700 & 0.567800 & 0.871400 & 0.763800 & 0.029100 & 0.576000 & 0.932200 & -0.033900 & False \\
+band\_removed & Delta & 0.707100 & 0.057800 & 0.557100 & 0.857100 & 0.815300 & 0.032900 & 0.652000 & 0.947000 & 0.017600 & False \\
+band\_only & Theta & 0.692900 & 0.045200 & 0.539200 & 0.860700 & 0.802300 & 0.040000 & 0.643600 & 0.945900 & 0.004600 & False \\
+band\_removed & Theta & 0.696400 & 0.045300 & 0.539300 & 0.853600 & 0.797200 & 0.032400 & 0.624000 & 0.939000 & -0.000500 & False \\
+band\_only & Alpha & 0.664300 & 0.058800 & 0.521400 & 0.814400 & 0.799700 & 0.049200 & 0.634200 & 0.939800 & 0.002000 & False \\
+band\_removed & Alpha & 0.696400 & 0.038600 & 0.535600 & 0.853700 & 0.794900 & 0.031700 & 0.623700 & 0.937500 & -0.002800 & False \\
+band\_only & Beta & 0.767900 & 0.034700 & 0.628600 & 0.892900 & 0.859700 & 0.036000 & 0.718400 & 0.963800 & 0.062000 & False \\
+band\_removed & Beta & 0.689300 & 0.037800 & 0.528600 & 0.850000 & 0.812800 & 0.038500 & 0.654800 & 0.943600 & 0.015100 & False \\
+band\_only & LowGamma & 0.710700 & 0.042800 & 0.553600 & 0.842900 & 0.756900 & 0.033400 & 0.565300 & 0.920700 & -0.040800 & False \\
+band\_removed & LowGamma & 0.689300 & 0.050600 & 0.542900 & 0.839300 & 0.795200 & 0.045200 & 0.639800 & 0.937800 & -0.002600 & False \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}

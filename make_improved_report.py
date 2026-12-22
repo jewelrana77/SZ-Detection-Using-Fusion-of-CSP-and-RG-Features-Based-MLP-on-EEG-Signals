@@ -98,10 +98,22 @@ def _nice_name(m: str) -> str:
         "M4_CatBoost_MB_RG": "M4: CatBoost (MB-RG)",
         "M4_NestedBaggedMLP_MB_RG": "M4: NestedBagged-MLP (MB-RG)",
         "M4_NestedBaggedMLP_MB_RG_FBCSP": "M4: NestedBagged-MLP (+FBCSP)",
-        "S_NoGamma_1_30Hz_ShrinkLDA": "S1: 1–30 Hz No-Gamma (LDA)",
-        "S_NoGamma_1_30Hz_NestedL2LR": "S1: 1–30 Hz No-Gamma (L2-LR)",
-        "S_NoGamma_1_30Hz_BandExpertEqual": "S1: 1–30 Hz No-Gamma (BandExp)",
-        "S_NoGamma_1_30Hz_NestedBaggedMLP": "S1: 1–30 Hz No-Gamma (BagMLP)",
+        "S_NoGamma_1_30Hz_ShrinkLDA": "S1: 1–30 Hz No-Gamma (Subj LDA)",
+        "S_NoGamma_1_30Hz_NestedL2LR": "S1: 1–30 Hz No-Gamma (Subj L2-LR)",
+        "S_NoGamma_1_30Hz_BandExpertEqual": "S1: 1–30 Hz No-Gamma (Subj BandExp)",
+        "S_NoGamma_1_30Hz_NestedBaggedMLP": "S1: 1–30 Hz No-Gamma (Subj BagMLP)",
+        "M6_EpochSW_MB_NestedL2LR_RG": "M6: Epoch-SW Nested L2-LR (MB-RG)",
+        "M6_EpochSW_MB_NestedL2LR_RG_FBCSP": "M6: Epoch-SW Nested L2-LR (+FBCSP)",
+        "M6_EpochSW_MB_BandExpert_Equal_RG": "M6: Epoch-SW BandExp-Eq (MB-RG)",
+        "M6_EpochSW_MB_BandExpert_Equal_RG_FBCSP": "M6: Epoch-SW BandExp-Eq (+FBCSP)",
+        "M6_EpochSW_MB_SVM_RG_FBCSP": "M6: Epoch-SW RBF-SVM (+FBCSP)",
+        "M6_EpochSW_MB_XGBoost_RG_FBCSP": "M6: Epoch-SW XGBoost (+FBCSP)",
+        "M6_EpochSW_MB_CatBoost_RG_FBCSP": "M6: Epoch-SW CatBoost (+FBCSP)",
+        "M6_EpochSW_MB_BaggedMLP_RG_FBCSP": "M6: Epoch-SW BaggedMLP (+FBCSP)",
+        "M6_NoGamma_1_30Hz_SVM_RG_FBCSP": "M6-S1: 1–30 Hz Epoch-SW SVM",
+        "M6_NoGamma_1_30Hz_CatBoost_RG_FBCSP": "M6-S1: 1–30 Hz Epoch-SW CatBoost",
+        "M6_NoGamma_1_30Hz_BandExpert_Equal_RG_FBCSP": "M6-S1: 1–30 Hz Epoch-SW BandExp",
+        "M6_NoGamma_1_30Hz_BaggedMLP_RG_FBCSP": "M6-S1: 1–30 Hz Epoch-SW BagMLP",
     }
     return mapping.get(m, m)
 
@@ -117,23 +129,23 @@ def plot_ablation_ladder(imp_dir: str, ds_title: str, best_m0_base: str) -> None
         "M3a_MB_PSD_ShrinkLDA",
         "M3b_MB_FBCSP_ShrinkLDA",
         "M4_ShrinkLDA_MB_RG",
-        "M4_ShrinkLDA_MB_RG_FBCSP",
         "M4_ShrinkLDA_MB_Full",
-        "M4_NestedL2LR_MB_RG",
-        "M4_NestedL2LR_MB_Full",
         "M4_NestedSVM_MB_RG",
         "M4_BandExpert_Equal_MB_RG",
-        "M4_BandExpert_MetaLR_MB_RG",
-        "M4_XGBoost_MB_RG",
-        "M4_CatBoost_MB_RG",
-        "M4_NestedBaggedMLP_MB_RG",
         "M4_NestedBaggedMLP_MB_RG_FBCSP",
-        "S_NoGamma_1_30Hz_ShrinkLDA",
+        "M6_EpochSW_MB_NestedL2LR_RG_FBCSP",
+        "M6_EpochSW_MB_BandExpert_Equal_RG_FBCSP",
+        "M6_EpochSW_MB_SVM_RG_FBCSP",
+        "M6_EpochSW_MB_XGBoost_RG_FBCSP",
+        "M6_EpochSW_MB_CatBoost_RG_FBCSP",
+        "M6_EpochSW_MB_BaggedMLP_RG_FBCSP",
+        "M6_NoGamma_1_30Hz_SVM_RG_FBCSP",
+        "M6_NoGamma_1_30Hz_CatBoost_RG_FBCSP",
     ]
     order = [m for m in order if m in m5.index]
     sub = m5.loc[order]
 
-    fig, axes = plt.subplots(1, 2, figsize=(15.0, 6.8), dpi=300, sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(15.5, 7.8), dpi=300, sharey=True)
     y_pos = np.arange(len(order))
     colors = []
     for m in order:
@@ -143,10 +155,12 @@ def plot_ablation_ladder(imp_dir: str, ds_title: str, best_m0_base: str) -> None
             colors.append("#7f7f7f")
         elif "BaggedMLP" in m:
             colors.append("#9467bd")
-        elif m.startswith("S_NoGamma"):
+        elif "NoGamma" in m:
             colors.append("#2ca02c")
+        elif m.startswith("M6_"):
+            colors.append("#0072b2")
         else:
-            colors.append("#1f77b4")
+            colors.append("#56b4e9")
 
     for ax, col_m, col_lo, col_hi, xlabel in [
         (axes[0], "balanced_accuracy_mean", "balanced_accuracy_ci_lo", "balanced_accuracy_ci_hi", "Subject-Level Balanced Accuracy (%) [95% CI]"),
@@ -158,18 +172,19 @@ def plot_ablation_ladder(imp_dir: str, ds_title: str, best_m0_base: str) -> None
         ax.barh(y_pos, vals, xerr=[err_lo, err_hi], color=colors, alpha=0.88, capsize=3, edgecolor="black", lw=0.5)
         ax.axvline(vals[0], color="#d62728", ls="--", lw=1.1, alpha=0.7, label="M0 Orig MLP")
         ax.axvline(vals[1], color="#8c564b", ls=":", lw=1.2, alpha=0.8, label=f"M0 Orig {best_m0_base}")
-        for yp, v in zip(y_pos, vals):
-            ax.text(min(102.5, v + 0.8), yp, f"{v:.1f}%", va="center", ha="left", fontsize=8, fontweight="bold")
-        ax.set_xlim(45, 108)
+        for yp, v, hi_v in zip(y_pos, vals, 100.0 * sub[col_hi].to_numpy()):
+            ax.text(min(109.5, hi_v + 0.8), yp, f"{v:.1f}%", va="center", ha="left", fontsize=7.8, fontweight="bold")
+        ax.set_xlim(45, 113)
         ax.set_xlabel(xlabel, fontsize=10)
         ax.grid(axis="x", alpha=0.25)
-        ax.legend(loc="lower right", fontsize=8)
 
     axes[0].set_yticks(y_pos)
     axes[0].set_yticklabels([_nice_name(m) for m in order], fontsize=8.8)
     axes[0].invert_yaxis()
-    fig.suptitle(f"{ds_title} — Stepwise Methodology Upgrade Ladder (10×5-Fold Subject-Wise CV)", fontsize=12, fontweight="bold", y=0.99)
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, fontsize=9.0, frameon=True, bbox_to_anchor=(0.54, 0.955))
+    fig.suptitle(f"{ds_title} — Stepwise Methodology Upgrade Ladder (10×5-Fold Subject-Wise CV)", fontsize=12, fontweight="bold", y=0.995)
+    plt.tight_layout(rect=[0, 0, 1, 0.91])
     fig.savefig(os.path.join(imp_dir, "figures", "fig_ablation_ladder.png"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -228,10 +243,10 @@ def plot_improved_roc_and_cm(imp_dir: str, orig_dir: str, ds_title: str, best_m0
     compare_specs = [
         ("M0 Orig MLP", m0_5f[m0_5f["model"] == "MLP"], "#d62728", "--"),
         (f"M0 Orig {best_m0_base}", m0_5f[m0_5f["model"] == best_m0_base], "#ff7f0e", "--"),
-        ("M4 ShrinkLDA (MB-RG)", imp_5f[imp_5f["model"] == "M4_ShrinkLDA_MB_RG"], "#1f77b4", "-"),
-        ("M4 ShrinkLDA (MB-Full)", imp_5f[imp_5f["model"] == "M4_ShrinkLDA_MB_Full"], "#2ca02c", "-"),
-        ("M4 BandExpert-MetaLR", imp_5f[imp_5f["model"] == "M4_BandExpert_MetaLR_MB_RG"], "#17becf", "-"),
-        ("M4 NestedBagged-MLP (+FBCSP)", imp_5f[imp_5f["model"] == "M4_NestedBaggedMLP_MB_RG_FBCSP"], "#9467bd", "-"),
+        ("M4 Subj ShrinkLDA (MB-Full)", imp_5f[imp_5f["model"] == "M4_ShrinkLDA_MB_Full"], "#56b4e9", "-"),
+        ("M6 Epoch-SW SVM (+FBCSP)", imp_5f[imp_5f["model"] == "M6_EpochSW_MB_SVM_RG_FBCSP"], "#1f77b4", "-"),
+        ("M6 Epoch-SW CatBoost (+FBCSP)", imp_5f[imp_5f["model"] == "M6_EpochSW_MB_CatBoost_RG_FBCSP"], "#2ca02c", "-"),
+        ("M6 Epoch-SW BaggedMLP (+FBCSP)", imp_5f[imp_5f["model"] == "M6_EpochSW_MB_BaggedMLP_RG_FBCSP"], "#9467bd", "-"),
     ]
 
     # ROC curve
@@ -245,7 +260,7 @@ def plot_improved_roc_and_cm(imp_dir: str, orig_dir: str, ds_title: str, best_m0
     ax.plot([0, 1], [0, 1], "k:", lw=1.1, alpha=0.6, label="Chance (0.500)")
     ax.set_xlabel("False Positive Rate (1 - Specificity)", fontsize=10)
     ax.set_ylabel("True Positive Rate (Sensitivity)", fontsize=10)
-    ax.set_title(f"{ds_title} — Pooled Subject-Level ROC (M0 vs Improved M4)", fontsize=10.5, fontweight="bold")
+    ax.set_title(f"{ds_title} — Pooled Subject-Level ROC (M0 vs Improved M4 & M6)", fontsize=10.5, fontweight="bold")
     ax.legend(loc="lower right", fontsize=8.3, frameon=True)
     ax.grid(alpha=0.25)
     plt.tight_layout()
@@ -297,21 +312,21 @@ def plot_cross_dataset_figures(results_root: str) -> None:
     plt.close(fig)
 
     # 2. Cross-dataset Paired Bootstrap Forest Plot vs M0 Original MLP
-    fig, axes = plt.subplots(1, 2, figsize=(14.0, 5.8), dpi=300, sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(14.5, 6.8), dpi=300, sharey=True)
     m4_models = [
-        "M4_ShrinkLDA_MB_RG",
-        "M4_ShrinkLDA_MB_RG_FBCSP",
         "M4_ShrinkLDA_MB_Full",
-        "M4_NestedL2LR_MB_RG",
-        "M4_NestedL2LR_MB_Full",
         "M4_NestedSVM_MB_RG",
         "M4_BandExpert_Equal_MB_RG",
-        "M4_BandExpert_MetaLR_MB_RG",
-        "M4_XGBoost_MB_RG",
-        "M4_CatBoost_MB_RG",
-        "M4_NestedBaggedMLP_MB_RG",
         "M4_NestedBaggedMLP_MB_RG_FBCSP",
-        "S_NoGamma_1_30Hz_ShrinkLDA",
+        "M6_EpochSW_MB_NestedL2LR_RG",
+        "M6_EpochSW_MB_NestedL2LR_RG_FBCSP",
+        "M6_EpochSW_MB_BandExpert_Equal_RG_FBCSP",
+        "M6_EpochSW_MB_SVM_RG_FBCSP",
+        "M6_EpochSW_MB_XGBoost_RG_FBCSP",
+        "M6_EpochSW_MB_CatBoost_RG_FBCSP",
+        "M6_EpochSW_MB_BaggedMLP_RG_FBCSP",
+        "M6_NoGamma_1_30Hz_SVM_RG_FBCSP",
+        "M6_NoGamma_1_30Hz_CatBoost_RG_FBCSP",
     ]
     y_pos = np.arange(len(m4_models))
     for ax, (ds, title) in zip(axes, [("moscow", "Dataset-1: Moscow (N=84)"), ("poland", "Dataset-2: Poland RepOD (N=28)")]):
@@ -330,19 +345,25 @@ def plot_cross_dataset_figures(results_root: str) -> None:
         ax.set_xlabel("Paired Difference vs M0 Original MLP (percentage points, 95% CI)", fontsize=9.5)
         ax.set_title(title, fontsize=11, fontweight="bold")
         ax.grid(axis="x", alpha=0.25)
-        ax.legend(loc="lower right", fontsize=8.5)
     axes[0].set_yticks(y_pos)
     axes[0].set_yticklabels([_nice_name(m) for m in m4_models], fontsize=8.8)
     axes[0].invert_yaxis()
-    fig.suptitle("Paired Subject-Level Bootstrap Gains Over M0 Original MLP (* = 95% CI excludes 0)", fontsize=12, fontweight="bold", y=1.01)
-    plt.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, fontsize=9.2, frameon=True, bbox_to_anchor=(0.56, 0.955))
+    fig.suptitle("Paired Subject-Level Bootstrap Gains Over M0 Original MLP (* = 95% CI excludes 0)", fontsize=12, fontweight="bold", y=0.998)
+    plt.tight_layout(rect=[0, 0, 1, 0.90])
     fig.savefig(os.path.join(imp_root, "fig_paired_delta_vs_m0.png"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
     # 3. Cross-dataset Permuted-Label Leakage Verification Control
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.6), dpi=300, sharey=True)
-    ctrl_models = ["M4_ShrinkLDA_MB_RG", "M4_ShrinkLDA_MB_Full", "M4_NestedL2LR_MB_RG", "M4_BandExpert_MetaLR_MB_RG", "M4_NestedBaggedMLP_MB_RG"]
-    short = ["ShrinkLDA\n(MB-RG)", "ShrinkLDA\n(MB-Full)", "Nested\nL2-LR", "BandExp\nMetaLR", "Nested\nBagMLP"]
+    ctrl_models = [
+        "M4_ShrinkLDA_MB_Full",
+        "M4_NestedBaggedMLP_MB_RG",
+        "M6_EpochSW_MB_BandExpert_Equal_RG_FBCSP",
+        "M6_EpochSW_MB_SVM_RG_FBCSP",
+    ]
+    short = ["M4 Subj\nShrinkLDA-Full", "M4 Subj\nBaggedMLP", "M6 Epoch-SW\nBandExp", "M6 Epoch-SW\nRBF-SVM"]
     x = np.arange(len(ctrl_models))
     w = 0.36
     for ax, (ds, title) in zip(axes, [("moscow", "Dataset-1: Moscow (N=84)"), ("poland", "Dataset-2: Poland RepOD (N=28)")]):
@@ -355,18 +376,19 @@ def plot_cross_dataset_figures(results_root: str) -> None:
         ax.bar(x - w / 2, real_auc, width=w, yerr=real_sd, capsize=3, color="#1f77b4", alpha=0.9, label="Real Subject Labels (10×5-fold)")
         ax.bar(x + w / 2, perm_auc, width=w, yerr=perm_sd, capsize=3, color="#aec7e8", edgecolor="black", lw=0.6, label="Permuted Subject Labels (Null Control)")
         ax.axhline(50.0, color="black", ls="--", lw=1.1, label="Chance (50%)")
-        for xi, ra, pa in zip(x, real_auc, perm_auc):
-            ax.text(xi - w / 2, ra + 1.8, f"{ra:.1f}", ha="center", va="bottom", fontsize=8, fontweight="bold")
-            ax.text(xi + w / 2, pa + 1.8, f"{pa:.1f}", ha="center", va="bottom", fontsize=8)
+        for xi, ra, rsd, pa, psd in zip(x, real_auc, real_sd, perm_auc, perm_sd):
+            ax.text(xi - w / 2, min(104.5, ra + rsd + 1.4), f"{ra:.1f}", ha="center", va="bottom", fontsize=8, fontweight="bold")
+            ax.text(xi + w / 2, min(104.5, pa + psd + 1.4), f"{pa:.1f}", ha="center", va="bottom", fontsize=8)
         ax.set_xticks(x)
         ax.set_xticklabels(short, fontsize=8.8)
-        ax.set_ylim(25, 108)
+        ax.set_ylim(25, 112)
         ax.set_title(title, fontsize=11, fontweight="bold")
         ax.grid(axis="y", alpha=0.25)
     axes[0].set_ylabel("Subject-Level AUC (% ± SD)", fontsize=10)
-    axes[0].legend(loc="lower left", fontsize=8)
-    fig.suptitle("Leakage Verification on Improved Multi-Band Pipeline (Real vs Permuted Subject Labels)", fontsize=11.8, fontweight="bold", y=1.01)
-    plt.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.96), ncol=3, fontsize=8.5, frameon=True)
+    fig.suptitle("Leakage Verification on Improved Multi-Band Pipeline (Real vs Permuted Subject Labels)", fontsize=11.8, fontweight="bold", y=1.04)
+    plt.tight_layout(rect=[0, 0, 1, 0.88])
     fig.savefig(os.path.join(imp_root, "fig_improved_leakage_control.png"), dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -397,21 +419,21 @@ def export_latex_and_summary(results_root: str) -> None:
         # Export LaTeX tables
         utils.df_to_latex_booktabs(
             utils.format_metric_table_for_latex(
-                m5[m5["step"].isin(["M0_FrozenBaseline", "M4_ModelSuite", "M5_Sensitivity_NoGamma"])],
+                m5[m5["step"].isin(["M0_FrozenBaseline", "M4_ModelSuite", "M6_EpochSW_MultiBand", "M6_NoGamma_1_30Hz"])],
                 ["step", "model"],
                 level="subject",
             ),
-            caption=f"{ds_title}: Subject-level 10x5-fold comparison of Frozen Stage 1b baselines (M0) vs Improved Multi-Band models (M4) and 1--30 Hz EMG-free sensitivity.",
+            caption=f"{ds_title}: Subject-level 10x5-fold comparison of Frozen Stage 1b baselines (M0) vs Improved Multi-Band models (M4 Subject-Pooled, M6 Epoch-SW) and 1--30 Hz EMG-free sensitivity.",
             label=f"tab:{ds}_improved_5fold",
             out_path=os.path.join(imp_dir, "improved_metrics_5fold.tex"),
         )
         utils.df_to_latex_booktabs(
             utils.format_metric_table_for_latex(mlo, ["step", "model"], level="subject"),
-            caption=f"{ds_title}: Subject-level LOSO comparison of Frozen Stage 1b baselines (M0) vs Improved Multi-Band models (M4).",
+            caption=f"{ds_title}: Subject-level LOSO comparison of Frozen Stage 1b baselines (M0) vs Improved Multi-Band models (M4, M6).",
             label=f"tab:{ds}_improved_loso",
             out_path=os.path.join(imp_dir, "improved_metrics_loso.tex"),
         )
-        p5_sub = p5[p5["step"].isin(["M4_ModelSuite", "M5_Sensitivity_NoGamma"])]
+        p5_sub = p5[p5["step"].isin(["M4_ModelSuite", "M5_Sensitivity_NoGamma", "M6_EpochSW_MultiBand", "M6_NoGamma_1_30Hz"])]
         utils.df_to_latex_booktabs(
             p5_sub[["model", "baseline_ref", "balanced_accuracy_diff", "balanced_accuracy_ci_lo", "balanced_accuracy_ci_hi", "balanced_accuracy_sig_95", "auc_diff", "auc_ci_lo", "auc_ci_hi", "auc_sig_95"]].round(4),
             caption=f"{ds_title}: Paired subject-level bootstrap 95\\% CIs (2,000 resamples) for Improved Multi-Band models minus Stage 1b Original MLP and {best_m0_base}.",
