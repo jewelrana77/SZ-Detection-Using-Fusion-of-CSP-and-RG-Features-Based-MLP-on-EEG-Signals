@@ -89,6 +89,8 @@ Please cite the original dataset publications:
 | `RESEARCH_LOG.md` | Plain-language record of every decision, numerical fix, and unexpected finding |
 | `EVIDENCE.md` | Claim-by-claim evidence matrix (what the numbers + CIs support and do NOT support) |
 | `ERRATUM.md` | Item-by-item map of invalidated manuscript tables/figures and their verified replacements |
+| `METHODOLOGY_IMPROVEMENT.md` | Leak-free multi-band Riemannian (`1–45 Hz`) & subject-balanced methodology upgrades (`improve/methodology`) |
+| `utils_improved.py`, `run_improved.py`, `run_improved_m6_epoch.py`, `make_improved_report.py` | Improved multi-band pipeline (M1–M6), EMG-free `1–30 Hz` check, 5×5 spectral-spatial analysis, and verified `results/improved/` reports |
 | `requirements.txt` | Pinned Python 3.12 package versions used to produce all saved results |
 | `legacy_leaky_cv/` | Original 7 notebooks archived untouched with a superseded notice |
 
