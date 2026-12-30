@@ -1,5 +1,14 @@
 # Research Novelty Extensions Report (`NOVELTY_REPORT.md`)
 
+> **Correction note (30 December 2026).** The revised manuscript replaces the interpretation in this report. The saved results are unchanged. Where the text below differs from this note, use this note.
+>
+> - **Exploratory, not pre-specified.** N1-N4 were designed after the Stage 1 results were known. Many configurations were evaluated on the same subjects, so the best scores may be optimistic.
+> - **Multiple comparisons.** The p-values below are unadjusted. After Holm adjustment over the 38 paired N1 contrasts per cohort (`results/novelty/{moscow,poland}/n1_paired_bootstrap.csv`), the Poland gain of `N1_CorrRG_SW_CatBoost` over the original CatBoost remains for balanced accuracy (adjusted p = 0.038) but not for AUC. Its gains over the MLP do not remain (adjusted p = 0.180 and 0.297).
+> - **`Corr-RG` against band power.** The advantage depended on the classifier and cohort. Two of the four comparisons were not significant even before adjustment. "Proves" and "dominates" are too strong.
+> - **Cross-site transfer.** Over all 64 configurations, AUC ranged from 17.9% to 53.0%. None was significantly above chance and 30 were significantly below chance (unadjusted). The cause of the inversion is not established.
+> - **Artifacts.** The 1-20 Hz and non-temporal tests do not exclude muscle or other artifacts.
+> - **Prediction sets.** Only empirical coverage is reported. The procedure used here has **no finite-sample guarantee**.
+
 **Branch:** `improve/methodology` (all frozen Stage 1b–3 outputs in `results/{moscow,poland}/` and `results/improved/` remain 100% untouched; `main` untouched at `3aa3e26`; `fix/subject-wise-cv` untouched at `0b5dbcc`).  
 **Scope:** Dataset-1 (Moscow, $N = 84$) and Dataset-2 (Poland/RepOD, $N = 28$) only. **Dataset-3 (ASZED)** is completely excluded.  
 **Provenance Guarantee:** Every metric below is computed directly from saved out-of-fold predictions (`results/novelty/`) on the **exact frozen Stage 1b splits** (`10×5-fold StratifiedGroupKFold`, seeds 42–51, plus LOSO) and verified independently to `< 1e-9` by `make_novelty_report.py` (`results/novelty/summary_novelty.md`). Zero tuning on outer test folds; zero subjects dropped; zero target labels used in cross-site alignment.
