@@ -8,10 +8,15 @@ Corrected code and results for:
 
 | What you want to see | Where it is |
 |---|---|
+| **Corrected results, Dataset-1 (Moscow)** | [`1_dataset_1_moscow_corrected.ipynb`](1_dataset_1_moscow_corrected.ipynb) |
+| **Corrected results, Dataset-2 (Poland)** | [`2_dataset_2_poland_corrected.ipynb`](2_dataset_2_poland_corrected.ipynb) |
+| **Transfer between the two datasets** | [`3_transfer_between_datasets.ipynb`](3_transfer_between_datasets.ipynb) |
 | Subject-wise split, CSP and Riemannian features, all classifiers | [`utils.py`](utils.py), run by [`run_moscow.py`](run_moscow.py) and [`run_poland.py`](run_poland.py) |
 | Saved predictions, fold assignments, tables and figures | [`results/`](results/) |
 | What was wrong in the first submission | [`AUDIT.md`](AUDIT.md) and [`ERRATUM.md`](ERRATUM.md) |
 | **Old notebooks of the first submission (superseded)** | [`old_code/`](old_code/) |
+
+The three notebooks show the corrected code and recompute the reported scores from the saved predictions. They do not train the models again, because the EEG files are not stored here. To train again, see [Reproducing the results](#reproducing-the-results).
 
 ## What was corrected
 
@@ -52,6 +57,7 @@ Please cite the original dataset publications:
 
 | File or folder | Content |
 |---|---|
+| `1_…`, `2_…`, `3_….ipynb` | Notebooks to read first; saved with their output |
 | `utils.py`, `run_moscow.py`, `run_poland.py` | Stage 1: corrected original method, baselines, leakage check, ablations, explainability |
 | `utils_improved.py`, `run_improved.py`, `run_improved_m6_epoch.py` | Stage 2: multi-band models M1 to M6 |
 | `novelty_extensions.py` | Experiments N1 to N4: correlation geometry, transfer between cohorts, artifact tests, prediction sets |
