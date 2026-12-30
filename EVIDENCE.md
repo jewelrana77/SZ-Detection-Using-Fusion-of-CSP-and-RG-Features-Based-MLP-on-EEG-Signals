@@ -40,6 +40,6 @@ In Stage 3c (retrained region ablation on identical subject-wise folds), removin
 
 ## What Remains Unverifiable
 
-1. **Private Kaggle notebook (`nusrattasnim09/cse-mlp-sx`):** Returned HTTP 403 Forbidden under the local `~/.kaggle/kaggle.json` account; therefore we could not inspect its cells or confirm whether its original `EarlyStopping`/`ReduceLROnPlateau` callbacks used the test fold as `validation_data`.
+1. **Private notebook run on a co-author's Kaggle account:** Returned HTTP 403 Forbidden under the local `~/.kaggle/kaggle.json` account; therefore we could not inspect its cells or confirm whether its original `EarlyStopping`/`ReduceLROnPlateau` callbacks used the test fold as `validation_data`.
 2. **External / cross-dataset generalization:** Neither Moscow (16 ch, 128 Hz, adolescents) nor Poland (19 ch, 250 Hz, adults) was tested cross-site because their channel montages, sampling rates, epoch lengths, and age groups differ.
 3. **Clinical confounders:** Medication status, illness duration, symptom severity, and muscle-artifact/EMG levels are unavailable in the public archives and could contribute to the temporal-region signal.

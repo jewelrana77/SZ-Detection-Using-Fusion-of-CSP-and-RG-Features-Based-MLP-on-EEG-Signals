@@ -56,7 +56,7 @@ Key scientific takeaways (full evidence & paired CIs in [`EVIDENCE.md`](EVIDENCE
 
 1. **Small, single-site cohorts & wide CIs:** Moscow has 84 adolescent subjects (3 epochs/subject) and Poland has only 28 adult subjects (95% CIs span ~22 pp). No cross-dataset/external validation was performed.
 2. **Not a clinical diagnostic tool or biomarker:** Resting-state EEG differences in small public cohorts cannot be separated from antipsychotic medication, illness state, jaw/temporalis EMG below 45 Hz, or acquisition-site confounds. Tangent-space features $(i, j)$ live in whitened space (not raw pairwise connectivity) and are interpreted at channel/region level only.
-3. **Unverifiable private Kaggle notebook:** `nusrattasnim09/cse-mlp-sx` was inaccessible (HTTP 403) during the audit (`AUDIT.md`).
+3. **Unverifiable private Kaggle notebook:** A notebook run on a co-author's Kaggle account was inaccessible (HTTP 403) during the audit (`AUDIT.md`).
 
 ---
 

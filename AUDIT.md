@@ -29,7 +29,7 @@
    - **Baseline hyperparameters & class weighting mismatch:** Manuscript claims default untuned parameters and no class weighting; notebooks actually pass non-default settings and `class_weight='balanced'` / `auto_class_weights='Balanced'`.
    - **Reported manuscript numbers do not match the uploaded notebooks** in several critical places — most notably on Dataset-2 (Poland), **Manuscript Figure 12(a) ("MLP") and Table 9 ("MLP") contain the exact confusion matrix `[[803, 4], [3, 980]]` (99.61%) produced by Cell 21 (`KNeighborsClassifier`)** in `CSP_riemann_dataset_1_final.ipynb`, not by the MLP cells!
    - **Missing ablation & ROC code:** None of the code for Tables 11–14 exists in the repo, and the ROC calculation in all three `*_final.ipynb` MLP cells crashes with a `ValueError`.
-   - **Private Kaggle notebook (`nusrattasnim09/cse-mlp-sx`) not yet inspected:** Attempting `kernels_pull` via the local `~/.kaggle/kaggle.json` returned HTTP 403 Forbidden (local `kaggle.json` is authenticated as another account). Because the manuscript's BatchNorm/L2/EarlyStopping MLP and ablation code are missing from GitHub, it is currently **unverifiable** whether that private notebook used the test fold as `validation_data` for `EarlyStopping`/`ReduceLROnPlateau`.
+   - **Private notebook run on a co-author's Kaggle account, not yet inspected:** Attempting `kernels_pull` via the local `~/.kaggle/kaggle.json` returned HTTP 403 Forbidden (local `kaggle.json` is authenticated as another account). Because the manuscript's BatchNorm/L2/EarlyStopping MLP and ablation code are missing from GitHub, it is currently **unverifiable** whether that private notebook used the test fold as `validation_data` for `EarlyStopping`/`ReduceLROnPlateau`.
 
 ---
 
@@ -137,7 +137,7 @@ For each fold, a test epoch is counted as **leaked** if its `subject_id` also ap
 ### 5.2 Early Stopping / `ReduceLROnPlateau` / `restore_best_weights` Using Test Fold as Validation Data
 - **In all 7 notebooks on GitHub:** None of `EarlyStopping`, `ReduceLROnPlateau`, or `restore_best_weights` appear anywhere in the code! Every MLP trains for a fixed 50 epochs (or 10 epochs in `CSP_riemann.ipynb` Cell 27). None of the GitHub notebooks pass `(X_test, y_test)` into `validation_data`.
 - **Severe Keras `validation_split=0.10` bug in `CSP_riemann_dataset_1_final.ipynb` Cell 30:** Passing `validation_split=0.10` to `model.fit(X_train_combined, y_train, ...)` causes Keras to slice the **last 10% of rows** before shuffling. Because `data_array` is sorted with all 807 HC epochs followed by all 983 SZ epochs and `StratifiedKFold` returns sorted indices, the validation set in every fold has **0 HC and 143 SZ epochs** (causing accuracy to drop to 97.26% with 47 SZ false negatives).
-- **Unverifiable external code:** Manuscript Table 5, Section 3.5, and Figure 9 explicitly specify `EarlyStopping(patience=15)` and `ReduceLROnPlateau(factor=0.5)`, which are absent from GitHub. Because the private Kaggle notebook `nusrattasnim09/cse-mlp-sx` could not be downloaded (HTTP 403), we **cannot verify** whether the code that generated the manuscript's MLP results used the test fold as `validation_data` for those callbacks.
+- **Unverifiable external code:** Manuscript Table 5, Section 3.5, and Figure 9 explicitly specify `EarlyStopping(patience=15)` and `ReduceLROnPlateau(factor=0.5)`, which are absent from GitHub. Because a private notebook run on a co-author's Kaggle account could not be downloaded (HTTP 403), we **cannot verify** whether the code that generated the manuscript's MLP results used the test fold as `validation_data` for those callbacks.
 
 ### 5.3 Hyperparameters Chosen on the Reporting Folds
 - **Confirmed by Manuscript Section 4.4 (Tables 11–13) and Section 5.1 (Limitations, point 7):** Eight optimizers, four block depths (2, 4, 6, 8), and four dropout rates (0.1–0.4) were evaluated on the **same 5-fold reporting splits** and the best-performing settings (Adam, 2/4 blocks, dropout 0.3) were chosen directly from those reporting results without nested CV.
@@ -181,7 +181,7 @@ For each fold, a test epoch is counted as **leaked** if its `subject_id` also ap
 ## 7. Data Availability & Kaggle Access Status
 
 - **Local datasets:** Neither Dataset-1 (Moscow) nor Dataset-2 (Poland/RepOD) is present in the workspace or the GitHub repo.
-- **Kaggle notebook (`nusrattasnim09/cse-mlp-sx`):** Attempting `KaggleApi.kernels_pull('nusrattasnim09/cse-mlp-sx')` using the existing `~/.kaggle/kaggle.json` returned **HTTP 403 Forbidden** because the local `~/.kaggle/kaggle.json` is authenticated as a different Kaggle user (`alphajr7`), and `cse-mlp-sx` is private to `nusrattasnim09`.
+- **Private notebook run on a co-author's Kaggle account:** Attempting to download it with `KaggleApi.kernels_pull` using the existing `~/.kaggle/kaggle.json` returned **HTTP 403 Forbidden** because the local `~/.kaggle/kaggle.json` is authenticated as a different Kaggle user, and the notebook is private to the co-author's account.
 - **Credential safety:** Following Integrity Rule 5, the credentials pasted in chat were **not** printed, logged, stored, or committed anywhere. Please rotate that Kaggle API key on Kaggle for security.
 
 ---
@@ -194,7 +194,7 @@ Per Integrity Rules 1 and 4, I have **stopped here** without modifying any metho
 2. **Where to get the data (`DATA_ROOT`):**
    - Provide your local `DATA_ROOT` path if you already have Moscow and Poland EEG files on disk, **OR**
    - Confirm whether I should download them from their **official public sources** (`http://brain.bio.msu.ru/eeg_schizophrenia.htm` and `https://doi.org/10.18150/repod.0107441`), **OR**
-   - If you also want me to audit `nusrattasnim09/cse-mlp-sx` (to see if it contains the manuscript's BatchNorm/L2/EarlyStopping MLP and ablation code) or inspect its attached datasets, please update `~/.kaggle/kaggle.json` locally (or share the `.ipynb` file into the workspace) and let me know.
+   - If you also want me to audit the private notebook run on a co-author's Kaggle account (to see if it contains the manuscript's BatchNorm/L2/EarlyStopping MLP and ablation code) or inspect its attached datasets, please update `~/.kaggle/kaggle.json` locally (or share the `.ipynb` file into the workspace) and let me know.
 3. **Which specification defines the "ORIGINAL method" in Stage 1b** (given the code-vs-manuscript contradictions in Section 6):
    - **3a. Preprocessing on Dataset-2 (Poland):**
      - *(Option A — Manuscript/README, recommended for consistency with Stage 2 S1):* `0.5–63.5 Hz` band-pass + average reference (matching Moscow).

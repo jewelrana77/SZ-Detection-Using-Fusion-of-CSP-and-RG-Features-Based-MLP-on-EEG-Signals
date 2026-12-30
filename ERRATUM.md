@@ -23,7 +23,7 @@
    - **Missing claimed repository files:** `evaluation/subject_level_evaluation.py`, `results/*.csv`, `requirements.txt`, `CITATION.cff`, and `LICENSE` did not exist on `main`.
    - **Dataset-2 MLP vs. KNN confusion-matrix mismatch:** Manuscript Figure 12(a) ("MLP") and Table 9 ("MLP") reported `[[803, 4], [3, 980]]` (99.61%, Prec 99.60±0.66), which matches Cell 21 (`KNeighborsClassifier`) in `CSP_riemann_dataset_1_final.ipynb` digit-for-digit rather than the MLP cells.
    - **Unimplemented manuscript claims:** Fisher ratio feature selection $J(f)$ (Sections 3.3.1–3.3.2, 3.5) was never implemented; pure sample covariance (`scm`) is non-SPD on average-referenced EEG and Poland `s14.edf` flat-channel epochs (all legacy notebooks used OAS shrinkage); legacy Poland notebook used 0.5–124.5 Hz with no average reference; legacy notebooks had no `StandardScaler`, no BatchNorm/L2/callbacks, and used non-default `class_weight='balanced'` baselines.
-   - **Unverifiable external notebook:** The private Kaggle notebook `nusrattasnim09/cse-mlp-sx` could not be inspected (HTTP 403 under local `~/.kaggle/kaggle.json`).
+   - **Unverifiable external notebook:** A private notebook run on a co-author's Kaggle account could not be inspected (HTTP 403 under local `~/.kaggle/kaggle.json`).
 
 ---
 
