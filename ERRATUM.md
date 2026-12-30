@@ -1,6 +1,6 @@
 # Erratum & Correction Map (`ERRATUM.md`)
 
-**Branch:** `fix/subject-wise-cv` (previous `main` commit `3aa3e26` preserved untouched; legacy notebooks moved untouched to `legacy_leaky_cv/`).  
+**Branch:** `fix/subject-wise-cv` (previous `main` commit `3aa3e26` preserved untouched; legacy notebooks moved untouched to `old_code/`).  
 **Scope:** Complete item-by-item inventory of every methodological error, discrepancy, invalidated table, and invalidated figure from the earlier submission of *Schizophrenia Detection Using Fusion of CSP and RG Features Based MLP on EEG Signals* (Frontiers in Neuroscience), paired with the verified replacement artifacts. **Dataset-3 (ASZED)** has been completely excluded from the corrected study.
 
 ---
@@ -31,7 +31,7 @@
 
 | Previous Manuscript Item | Issue Identified | Action Required | Verified Replacement Artifact(s) on `fix/subject-wise-cv` |
 |---|---|---|---|
-| **Dataset-3 (ASZED)** (throughout text, Tables 1, 3, 5–7, 10, 14–16; Figs. 3, 13–14) | Excluded from corrected study; legacy notebook had file-index `groups_list` (0–1,931 not 0–152), 4–40 Hz filter, incomplete folds, and 5× single-fold CM extrapolation | **Remove entirely** | Excluded per study decision; archived in `legacy_leaky_cv/` + documented in `AUDIT.md` |
+| **Dataset-3 (ASZED)** (throughout text, Tables 1, 3, 5–7, 10, 14–16; Figs. 3, 13–14) | Excluded from corrected study; legacy notebook had file-index `groups_list` (0–1,931 not 0–152), 4–40 Hz filter, incomplete folds, and 5× single-fold CM extrapolation | **Remove entirely** | Excluded per study decision; archived in `old_code/` + documented in `AUDIT.md` |
 | **Table 1, Table 2, Table 5, Table 6, Table 7** (Dataset & Method settings) | Listed Dataset-3; claimed pure sample covariance (`scm`); Table 2 channel list conflicted with Section 3.1.2 prose; Section 3.3 claimed unimplemented Fisher $J(f)$; did not document `h12.edf` channel alignment or `s14.edf` flat channels | **Correct to match verified code** | `README.md`, `AUDIT.md`, `RESEARCH_LOG.md`, `utils.py` |
 | **Table 8** (Dataset-1 Moscow: 7 classifiers) | Old leaky epoch-level accuracies (94.05%–99.60%; 95.24% leaked epochs); Section 4.1 prose (`STD=0.00`) contradicted Table 8 (`STD=0.55`) | **Replace completely** with subject-level (primary) + LOSO + epoch-level tables | `results/moscow/metrics_subject_5fold.{csv,tex}`, `metrics_subject_loso.{csv,tex}`, `metrics_epoch_5fold.{csv,tex}`, `results/summary.md` |
 | **Table 9** (Dataset-2 Poland: 7 classifiers) | Old leaky epoch-level accuracies (99.10%–99.61%; 100% leaked epochs); MLP row matched legacy KNN Cell 21; CI half-width equaled raw SD | **Replace completely** with subject-level (primary) + LOSO + epoch-level tables | `results/poland/metrics_subject_5fold.{csv,tex}`, `metrics_subject_loso.{csv,tex}`, `metrics_epoch_5fold.{csv,tex}`, `results/summary.md` |
